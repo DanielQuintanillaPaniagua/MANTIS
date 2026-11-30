@@ -56,14 +56,10 @@ class TargetPolicy:
 
         host = (parts.hostname or "").lower()
         if not host or host not in self.allowed_hosts:
-            raise TargetNotAllowed(
-                f"Host '{host}' is not allowed. Allowed: {self.allowed_hosts}"
-            )
+            raise TargetNotAllowed(f"Host '{host}' is not allowed. Allowed: {self.allowed_hosts}")
 
         port = parts.port
         if port is None:
             port = 443 if scheme == "https" else 80
         if port not in self.allowed_ports:
-            raise TargetNotAllowed(
-                f"Port {port} is not allowed. Allowed: {self.allowed_ports}"
-            )
+            raise TargetNotAllowed(f"Port {port} is not allowed. Allowed: {self.allowed_ports}")

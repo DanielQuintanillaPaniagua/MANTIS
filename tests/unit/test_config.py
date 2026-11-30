@@ -1,4 +1,3 @@
-
 import pytest
 
 from mantis.core.config import MantisConfig
@@ -20,8 +19,9 @@ def test_rejects_zero_timeout():
 def test_rejects_invalid_request_limit():
     with pytest.raises(ValueError):
         MantisConfig(max_requests=0)
+
+
 def test_rejects_nan_timeout():
-    import math
 
     with pytest.raises(ValueError):
         MantisConfig(timeout_seconds=float("nan"))

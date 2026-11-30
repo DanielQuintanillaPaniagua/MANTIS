@@ -27,8 +27,7 @@ def test_seed_inserts_two_users():
         "SELECT id, username, role, api_key, branch_id FROM users ORDER BY id"
     ).fetchall()
     assert [
-        (r["id"], r["username"], r["role"], r["api_key"], r["branch_id"])
-        for r in rows
+        (r["id"], r["username"], r["role"], r["api_key"], r["branch_id"]) for r in rows
     ] == USERS
 
 
@@ -39,8 +38,15 @@ def test_seed_inserts_four_invoices():
         "FROM invoices ORDER BY id"
     ).fetchall()
     got = [
-        (r["id"], r["number"], r["branch_id"], r["supplier"],
-         r["total_cents"], r["status"], r["created_at"])
+        (
+            r["id"],
+            r["number"],
+            r["branch_id"],
+            r["supplier"],
+            r["total_cents"],
+            r["status"],
+            r["created_at"],
+        )
         for r in rows
     ]
     assert got == INVOICES

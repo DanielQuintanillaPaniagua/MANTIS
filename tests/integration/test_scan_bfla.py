@@ -1,4 +1,4 @@
-﻿"""Integration test for BFLA detection using in-memory lab."""
+"""Integration test for BFLA detection using in-memory lab."""
 
 from pathlib import Path
 
@@ -7,7 +7,6 @@ from mantis.analysis.sequences import detect_bfla
 from mantis.core.config import MantisConfig
 from mantis.spec.loader import load_spec
 from mantis.spec.parser import parse_spec
-
 
 EXAMPLES = Path(__file__).parent.parent.parent / "examples" / "openapi"
 LAB_URL = "http://127.0.0.1:8000"
@@ -40,9 +39,7 @@ def test_bfla_detected_on_approve(mantis_client):
     bfla_findings = [f for f in result.findings if f.type.value == "BFLA"]
     assert len(bfla_findings) >= 1, f"No BFLA found. All: {[f.id for f in result.findings]}"
 
-    approve_finding = next(
-        f for f in bfla_findings if "/approve" in f.operation_path
-    )
+    approve_finding = next(f for f in bfla_findings if "/approve" in f.operation_path)
     assert approve_finding.identity == "employee"
     assert approve_finding.confidence.value == "medium"
     assert "approved" in approve_finding.details

@@ -8,7 +8,6 @@ from mantis.core.config import MantisConfig
 from mantis.spec.errors import SpecLoadError
 from mantis.spec.loader import load_spec
 
-
 EXAMPLES = Path(__file__).parent.parent.parent / "examples" / "openapi"
 
 

@@ -3,7 +3,7 @@
 import pytest
 
 from mantis.spec.errors import SpecReferenceError
-from mantis.spec.refs import MAX_DEPTH, resolve_refs
+from mantis.spec.refs import resolve_refs
 
 
 def test_resolves_internal_ref():

@@ -41,7 +41,4 @@ def list_branches(
             (user.branch_id,),
         ).fetchall()
 
-    return [
-        Branch(id=r["id"], name=r["name"]).__dict__
-        for r in rows
-    ]
+    return [Branch(id=r["id"], name=r["name"]).__dict__ for r in rows]

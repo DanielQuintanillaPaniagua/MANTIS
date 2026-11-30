@@ -1,4 +1,4 @@
-﻿"""`mantis scan <spec>` command.
+"""`mantis scan <spec>` command.
 
 Loads an OpenAPI spec, runs authorization detection against the
 identities provided, and prints findings.
@@ -226,7 +226,7 @@ def run(args: argparse.Namespace) -> int:
                     res_bfla = detect_bfla(spec, client, config, identities[0], identities[1:])
                     assessment_states["BFLA"] = res_bfla.state.value
                     all_findings.extend(res_bfla.findings)
-                
+
                 res_skip = detect_state_skip(
                     spec, client, config, identities[1:], reset_identity=identities[0]
                 )
@@ -295,9 +295,7 @@ def _save_baseline(
             "identity_endpoints": list(args.identity_endpoint),
         },
         "identities": [{"name": i.name} for i in identities],
-        "expected_findings": [
-            {"id": f.id, "type": f.type.value} for f in findings
-        ],
+        "expected_findings": [{"id": f.id, "type": f.type.value} for f in findings],
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -307,7 +305,9 @@ def _save_baseline(
     print(f"Baseline saved to {path}", file=sys.stderr)
 
 
-def _print_human(findings, identities: list[Identity], sequences: bool, states: dict[str, str] | None = None) -> None:
+def _print_human(
+    findings, identities: list[Identity], sequences: bool, states: dict[str, str] | None = None
+) -> None:
     print("MANTIS :: SCAN")
     print()
     print("Identities:")
@@ -317,13 +317,13 @@ def _print_human(findings, identities: list[Identity], sequences: bool, states: 
         print("Mode: BOLA + BFLA + state skip")
     else:
         print("Mode: BOLA only (use --sequences for more)")
-    
+
     if states:
         print("Assessment States:")
         for check, state in states.items():
             print(f"  - {check:12s}: {state}")
         print()
-        
+
     print(f"Findings: {len(findings)}")
     print()
     if not findings:
@@ -337,7 +337,7 @@ def _print_human(findings, identities: list[Identity], sequences: bool, states: 
         print(f"  Identity: {f.identity}")
         print(f"  Confidence: {f.confidence.value}")
         print(f"  Summary: {f.summary}")
-        print(f"  Reproduction:")
+        print("  Reproduction:")
         for step in f.reproduction:
             print(f"    {step}")
         print()

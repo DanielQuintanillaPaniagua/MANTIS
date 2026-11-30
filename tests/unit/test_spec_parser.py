@@ -12,19 +12,17 @@ from pathlib import Path
 import pytest
 
 from mantis.spec.errors import (
+    SpecReferenceError,
     SpecValidationError,
     SpecVersionError,
 )
 from mantis.spec.loader import load_spec
-from mantis.spec.models import HttpMethod
-from mantis.spec.parser import parse_spec
-from mantis.spec.errors import SpecReferenceError
-from mantis.spec.models import ParameterLocation
 from mantis.spec.models import (
+    HttpMethod,
     ParameterLocation,
     SecuritySchemeType,
 )
-
+from mantis.spec.parser import parse_spec
 
 EXAMPLES = Path(__file__).parent.parent.parent / "examples" / "openapi"
 
@@ -61,9 +59,7 @@ def test_parses_mantis_lab_operations():
 
 def test_operations_have_correct_methods():
     spec = parse_spec(_load("mantis-lab.json"))
-    methods_by_path = {
-        (op.path, op.method) for op in spec.operations
-    }
+    methods_by_path = {(op.path, op.method) for op in spec.operations}
     assert ("/health", HttpMethod.GET) in methods_by_path
     assert ("/invoices/{invoice_id}/approve", HttpMethod.POST) in methods_by_path
 
@@ -171,6 +167,7 @@ def test_ignores_non_dict_path_items():
     spec = parse_spec(data)
     assert spec.operations == ()
 
+
 def test_parses_internal_refs_in_parameters():
     data = {
         "openapi": "3.1.0",
@@ -209,9 +206,7 @@ def test_inherits_path_level_parameters():
         "info": {"title": "t", "version": "1"},
         "paths": {
             "/invoices/{id}": {
-                "parameters": [
-                    {"name": "id", "in": "path", "schema": {"type": "integer"}}
-                ],
+                "parameters": [{"name": "id", "in": "path", "schema": {"type": "integer"}}],
                 "get": {"responses": {"200": {"description": "OK"}}},
                 "post": {"responses": {"200": {"description": "OK"}}},
             }
@@ -231,13 +226,9 @@ def test_operation_parameters_override_inherited():
         "info": {"title": "t", "version": "1"},
         "paths": {
             "/x/{id}": {
-                "parameters": [
-                    {"name": "id", "in": "path", "schema": {"type": "string"}}
-                ],
+                "parameters": [{"name": "id", "in": "path", "schema": {"type": "string"}}],
                 "get": {
-                    "parameters": [
-                        {"name": "id", "in": "path", "schema": {"type": "integer"}}
-                    ],
+                    "parameters": [{"name": "id", "in": "path", "schema": {"type": "integer"}}],
                     "responses": {"200": {"description": "OK"}},
                 },
             }
@@ -255,13 +246,9 @@ def test_merges_distinct_path_and_operation_parameters():
         "info": {"title": "t", "version": "1"},
         "paths": {
             "/x/{id}": {
-                "parameters": [
-                    {"name": "id", "in": "path", "schema": {"type": "integer"}}
-                ],
+                "parameters": [{"name": "id", "in": "path", "schema": {"type": "integer"}}],
                 "get": {
-                    "parameters": [
-                        {"name": "q", "in": "query", "schema": {"type": "string"}}
-                    ],
+                    "parameters": [{"name": "q", "in": "query", "schema": {"type": "string"}}],
                     "responses": {"200": {"description": "OK"}},
                 },
             }
@@ -282,6 +269,8 @@ def test_rejects_external_ref_in_paths():
     }
     with pytest.raises(SpecReferenceError, match="External"):
         parse_spec(data)
+
+
 def test_extracts_responses():
     data = {
         "openapi": "3.1.0",
@@ -317,18 +306,14 @@ def test_extracts_request_body_with_ref():
                     "requestBody": {
                         "required": True,
                         "content": {
-                            "application/json": {
-                                "schema": {"$ref": "#/components/schemas/Invoice"}
-                            }
+                            "application/json": {"schema": {"$ref": "#/components/schemas/Invoice"}}
                         },
                     },
                     "responses": {"201": {"description": "Created"}},
                 }
             }
         },
-        "components": {
-            "schemas": {"Invoice": {"type": "object"}}
-        },
+        "components": {"schemas": {"Invoice": {"type": "object"}}},
     }
     spec = parse_spec(data)
     op = spec.operations[0]
@@ -337,7 +322,6 @@ def test_extracts_request_body_with_ref():
     assert op.request_body.content_types == ("application/json",)
     # schema_ref is informational; it may be None because $ref was resolved
     # before extraction. That's acceptable for MK-004.
-
 
 
 def test_no_request_body():
@@ -371,6 +355,8 @@ def test_response_sorting_is_deterministic():
     op = spec.operations[0]
     codes = [r.status_code for r in op.responses]
     assert codes == ["200", "404", "500", "default"]
+
+
 def test_extracts_security_schemes():
     data = {
         "openapi": "3.1.0",
@@ -410,11 +396,7 @@ def test_operation_inherits_global_security():
         "openapi": "3.1.0",
         "info": {"title": "t", "version": "1"},
         "security": [{"apiKey": []}],
-        "paths": {
-            "/x": {
-                "get": {"responses": {"200": {"description": "OK"}}}
-            }
-        },
+        "paths": {"/x": {"get": {"responses": {"200": {"description": "OK"}}}}},
     }
     spec = parse_spec(data)
     op = spec.operations[0]
@@ -510,11 +492,7 @@ def test_no_security_anywhere():
     data = {
         "openapi": "3.1.0",
         "info": {"title": "t", "version": "1"},
-        "paths": {
-            "/x": {
-                "get": {"responses": {"200": {"description": "OK"}}}
-            }
-        },
+        "paths": {"/x": {"get": {"responses": {"200": {"description": "OK"}}}}},
     }
     spec = parse_spec(data)
     op = spec.operations[0]

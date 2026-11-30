@@ -1,4 +1,4 @@
-﻿"""BOLA detection (Broken Object Level Authorization).
+"""BOLA detection (Broken Object Level Authorization).
 
 Strategy:
 1. Identify each identity's "scope" by calling /me (or alternatives).

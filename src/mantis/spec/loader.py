@@ -20,7 +20,6 @@ import yaml
 from mantis.core.config import MantisConfig
 from mantis.spec.errors import SpecLoadError
 
-
 SUPPORTED_EXTENSIONS = {".json", ".yaml", ".yml"}
 
 
@@ -49,24 +48,18 @@ def load_spec(path: Path | str, config: MantisConfig | None = None) -> dict[str,
     ext = path.suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise SpecLoadError(
-            f"Unsupported extension '{ext}'. "
-            f"Supported: {sorted(SUPPORTED_EXTENSIONS)}"
+            f"Unsupported extension '{ext}'. Supported: {sorted(SUPPORTED_EXTENSIONS)}"
         )
 
     size = path.stat().st_size
     if size > config.max_spec_size_bytes:
-        raise SpecLoadError(
-            f"File too large: {size} bytes "
-            f"(max: {config.max_spec_size_bytes})"
-        )
+        raise SpecLoadError(f"File too large: {size} bytes (max: {config.max_spec_size_bytes})")
 
     text = _read_text(path, ext)
     data = _parse(text, ext, path)
 
     if not isinstance(data, dict):
-        raise SpecLoadError(
-            f"Spec must be a mapping at the top level, got {type(data).__name__}"
-        )
+        raise SpecLoadError(f"Spec must be a mapping at the top level, got {type(data).__name__}")
 
     return data
 
@@ -89,14 +82,10 @@ def _parse(text: str, ext: str, path: Path) -> Any:
         try:
             return json.loads(text)
         except json.JSONDecodeError as exc:
-            raise SpecLoadError(
-                f"Invalid JSON in {path}: {exc}"
-            ) from exc
+            raise SpecLoadError(f"Invalid JSON in {path}: {exc}") from exc
 
     # ext in (".yaml", ".yml")
     try:
         return yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise SpecLoadError(
-            f"Invalid YAML in {path}: {exc}"
-        ) from exc
+        raise SpecLoadError(f"Invalid YAML in {path}: {exc}") from exc

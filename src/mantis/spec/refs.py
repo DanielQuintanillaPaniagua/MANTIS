@@ -12,7 +12,6 @@ from typing import Any
 
 from mantis.spec.errors import SpecReferenceError
 
-
 MAX_DEPTH = 32
 
 

@@ -7,6 +7,7 @@ evidence. Detection logic lives elsewhere.
 Rate limits are enforced here, not at the CLI, so that future engines
 (sequences, generation) inherit them for free.
 """
+
 from __future__ import annotations
 
 import time
@@ -17,7 +18,7 @@ import httpx
 
 from mantis.core.config import MantisConfig
 from mantis.transport.log import RequestLog, RequestLogWriter, utc_now_iso
-from mantis.transport.policy import TargetNotAllowed, TargetPolicy
+from mantis.transport.policy import TargetPolicy
 
 
 class RateLimitExceeded(Exception):
@@ -46,8 +47,7 @@ class _WindowCounter:
         self._timestamps = [t for t in self._timestamps if t >= cutoff]
         if len(self._timestamps) >= self.max_in_window:
             raise RateLimitExceeded(
-                f"Rate limit: {self.max_in_window} requests "
-                f"per {self.window_seconds}s exceeded"
+                f"Rate limit: {self.max_in_window} requests per {self.window_seconds}s exceeded"
             )
         self._timestamps.append(now)
 
@@ -65,7 +65,7 @@ class MantisClient:
         self.log_writer = log_writer
         self.policy = TargetPolicy.from_config(config)
         self._request_count = 0
-        self.last_duration_ms: float = 0.0       
+        self.last_duration_ms: float = 0.0
         self._minute_window = _WindowCounter(
             window_seconds=60.0,
             max_in_window=config.requests_per_minute,
@@ -114,7 +114,7 @@ class MantisClient:
                 method, url, headers=headers, content=content, json=json
             )
             duration_ms = (time.perf_counter() - started) * 1000.0
-            self.last_duration_ms = duration_ms      
+            self.last_duration_ms = duration_ms
             status = response.status_code
             response_size = len(response.content)
             response_headers = dict(response.headers)
@@ -155,12 +155,11 @@ class MantisClient:
 
     def _check_limits(self) -> None:
         if self._request_count >= self.config.max_requests:
-            raise RateLimitExceeded(
-                f"Max requests for this session: {self.config.max_requests}"
-            )
+            raise RateLimitExceeded(f"Max requests for this session: {self.config.max_requests}")
         now = time.monotonic()
         self._minute_window.check_and_record(now)
         self._request_count += 1
+
     def _redact_headers(self, headers: dict[str, str]) -> dict[str, str]:
         """Redact sensitive header values. Case-insensitive."""
         redacted = set(self.config.redacted_headers)
@@ -180,14 +179,9 @@ class MantisClient:
 
         sensitive = set(self.config.redacted_query_params)
         pairs = parse_qsl(parts.query, keep_blank_values=True)
-        redacted_pairs = [
-            (k, "***REDACTED***" if k.lower() in sensitive else v)
-            for k, v in pairs
-        ]
+        redacted_pairs = [(k, "***REDACTED***" if k.lower() in sensitive else v) for k, v in pairs]
         new_query = urlencode(redacted_pairs)
-        return urlunsplit(
-            (parts.scheme, parts.netloc, parts.path, new_query, parts.fragment)
-        )
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, new_query, parts.fragment))
 
     def _record_evidence(
         self,
@@ -216,4 +210,3 @@ class MantisClient:
             error=error,
         )
         self.log_writer.write(log)
-

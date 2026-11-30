@@ -7,7 +7,6 @@ from lab.app import app
 from lab.database import get_connection, reset_db
 from lab.seed import apply_seed
 
-
 ADMIN_KEY = "lab-admin-key"
 EMPLOYEE_KEY = "lab-employee-key"
 

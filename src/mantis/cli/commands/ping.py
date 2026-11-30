@@ -20,7 +20,6 @@ from mantis.transport.client import MantisClient, RateLimitExceeded
 from mantis.transport.log import EvidenceWriteError, RequestLogWriter
 from mantis.transport.policy import TargetNotAllowed
 
-
 DEFAULT_LOG_PATH = Path("logs/requests.jsonl")
 
 
@@ -78,9 +77,7 @@ def run(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        config = MantisConfig(
-            timeout_seconds=args.timeout if args.timeout is not None else 5.0
-        )
+        config = MantisConfig(timeout_seconds=args.timeout if args.timeout is not None else 5.0)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

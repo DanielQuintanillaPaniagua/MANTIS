@@ -5,9 +5,9 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from lab.auth import get_current_user, get_db
+from lab.database import reset_db
 from lab.models import Role, User
 from lab.seed import apply_seed
-from lab.database import reset_db
 
 router = APIRouter(prefix="/lab", tags=["lab"])
 

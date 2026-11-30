@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 
 
@@ -51,7 +50,6 @@ class MantisConfig:
     identity_endpoints: tuple[str, ...] = ("/me", "/users/me", "/profile")
     resource_id_field: str = "id"
     reset_endpoint: str | None = None
-
 
     def __post_init__(self) -> None:
         import math

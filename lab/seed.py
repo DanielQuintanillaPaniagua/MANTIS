@@ -6,7 +6,7 @@ The seed is fixed. No datetime.now(). No randomness. Two runs must
 produce byte-identical databases.
 """
 
-from lab.database import DEFAULT_DB_PATH, get_connection, init_db, reset_db
+from lab.database import DEFAULT_DB_PATH, get_connection, reset_db
 
 BRANCHES = [
     ("S001", "Norte"),

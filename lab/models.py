@@ -5,7 +5,8 @@ explicit SQL in database.py is clearer than any abstraction.
 """
 
 from dataclasses import dataclass
-from enum import StrEnum
+
+from mantis._compat import StrEnum
 
 
 class Role(StrEnum):

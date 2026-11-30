@@ -3,8 +3,9 @@
 import json
 from pathlib import Path
 
-from mantis.transport.log import RequestLog, RequestLogWriter, utc_now_iso
 import pytest
+
+from mantis.transport.log import RequestLog, RequestLogWriter, utc_now_iso
 
 
 def test_request_log_serializes_to_valid_json():
@@ -131,6 +132,8 @@ def test_utc_now_iso_format():
     assert ts[10] == "T"
     assert ts[13] == ":"
     assert ts[16] == ":"
+
+
 def test_writer_raises_evidence_write_error_on_closed_file(tmp_path: Path):
     from mantis.transport.log import EvidenceWriteError
 

@@ -4,6 +4,8 @@ These tests do not parse anything. They verify the model's shape
 and invariants (immutability, enum values, defaults).
 """
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from mantis.spec.models import (
@@ -42,7 +44,7 @@ def test_security_scheme_type_values():
 
 def test_parameter_is_frozen():
     p = Parameter(name="id", location=ParameterLocation.PATH, required=True)
-    with pytest.raises(Exception):  # FrozenInstanceError
+    with pytest.raises(FrozenInstanceError):
         p.name = "other"  # type: ignore[misc]
 
 

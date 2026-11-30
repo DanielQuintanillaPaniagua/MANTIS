@@ -15,7 +15,6 @@ from mantis.transport.client import MantisClient, RateLimitExceeded
 from mantis.transport.log import RequestLogWriter
 from mantis.transport.policy import TargetNotAllowed
 
-
 LAB_URL = "http://127.0.0.1:8000"
 
 
@@ -26,18 +25,14 @@ def _mock_transport(handler):
 
 def test_client_rejects_disallowed_url():
     config = MantisConfig()
-    with MantisClient(
-        config, transport=_mock_transport(lambda r: httpx.Response(200))
-    ) as client:
+    with MantisClient(config, transport=_mock_transport(lambda r: httpx.Response(200))) as client:
         with pytest.raises(TargetNotAllowed):
             client.get("http://example.com/")
 
 
 def test_client_allows_lab_url():
     config = MantisConfig()
-    with MantisClient(
-        config, transport=_mock_transport(lambda r: httpx.Response(200))
-    ) as client:
+    with MantisClient(config, transport=_mock_transport(lambda r: httpx.Response(200))) as client:
         response = client.get(f"{LAB_URL}/health")
     assert response.status_code == 200
 

@@ -51,6 +51,8 @@ def test_ping_health_against_running_lab(tmp_path):
     log = json.loads(lines[0])
     assert log["method"] == "GET"
     assert log["status"] == 200
+
+
 def test_ping_with_unwritable_log_path(tmp_path):
     # Create a file where a directory is expected
     blocking_file = tmp_path / "not_a_dir"
@@ -61,9 +63,13 @@ def test_ping_with_unwritable_log_path(tmp_path):
 
     result = subprocess.run(
         [
-            sys.executable, "-m", "mantis", "ping",
+            sys.executable,
+            "-m",
+            "mantis",
+            "ping",
             "http://127.0.0.1:8000/health",
-            "--log", str(log_path),
+            "--log",
+            str(log_path),
         ],
         capture_output=True,
         text=True,

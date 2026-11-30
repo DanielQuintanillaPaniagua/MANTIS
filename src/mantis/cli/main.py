@@ -6,6 +6,8 @@ import argparse
 import sys
 
 from mantis.cli.commands import ping, regression, scan, spec
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mantis",

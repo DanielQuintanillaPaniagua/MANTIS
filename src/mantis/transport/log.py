@@ -16,12 +16,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+
 class EvidenceWriteError(Exception):
     """Raised when the evidence log cannot be written.
 
     The request may have been executed. The caller must decide what
     to do: it is not safe to assume nothing happened.
     """
+
 
 @dataclass(frozen=True)
 class RequestLog:

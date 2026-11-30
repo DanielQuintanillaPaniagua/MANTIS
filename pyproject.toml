@@ -1,25 +1,60 @@
-
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "mantis-api-security"
 version = "0.1.0"
-description = "Modular framework for authorized API security testing"
-requires-python = ">=3.14"
+description = "Authorization testing for APIs: finds BOLA, BFLA and state-skip flaws from an OpenAPI spec. For authorized testing only."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "Daniel Quintanilla Paniagua" }]
+keywords = ["security", "api", "openapi", "bola", "bfla", "authorization", "pentest"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = [
     "httpx>=0.28",
     "pyyaml>=6.0.2",
 ]
 
+[project.urls]
+Homepage = "https://github.com/DanielQuintanillaPaniagua/MANTIS"
+Repository = "https://github.com/DanielQuintanillaPaniagua/MANTIS"
+Issues = "https://github.com/DanielQuintanillaPaniagua/MANTIS/issues"
+Changelog = "https://github.com/DanielQuintanillaPaniagua/MANTIS/blob/main/CHANGELOG.md"
+
+[project.scripts]
+mantis = "mantis.cli.main:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "types-PyYAML",
+    "pre-commit>=3.7",
+    "build>=1.2",
 ]
 lab = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.34",
+]
+dashboard = [
+    "django>=5.2,<7",
 ]
 
 [tool.setuptools.packages.find]
@@ -28,3 +63,36 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+
+# ---------------------------------------------------------------- Ruff
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["dashboard/*/migrations", "build", "dist"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+]
+ignore = [
+    "B008",  # FastAPI uses Depends()/Header() in argument defaults
+    "E501",  # long f-strings in finding texts; `ruff format` wraps the rest
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+
+# ---------------------------------------------------------------- Mypy
+[tool.mypy]
+python_version = "3.10"
+files = ["src/mantis"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = true
+ignore_missing_imports = true

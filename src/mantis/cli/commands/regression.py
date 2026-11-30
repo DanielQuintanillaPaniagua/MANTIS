@@ -29,10 +29,6 @@ from mantis.analysis.authorization import Identity, detect_bola, detect_bola_wri
 from mantis.analysis.sequences import detect_bfla, detect_state_skip
 from mantis.cli.commands.ping import DEFAULT_LOG_PATH
 from mantis.core.config import MantisConfig
-from mantis.reporting.formatters import (
-    format_findings_json,
-    format_findings_markdown,
-)
 from mantis.spec.errors import SpecError
 from mantis.spec.loader import load_spec
 from mantis.spec.parser import parse_spec
@@ -193,7 +189,11 @@ def run(args: argparse.Namespace) -> int:
         }
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     elif args.format == "markdown":
-        print(_format_markdown(baseline, expected_ids, actual_ids, still_present, corrected, new, findings))
+        print(
+            _format_markdown(
+                baseline, expected_ids, actual_ids, still_present, corrected, new, findings
+            )
+        )
     else:
         _print_human(baseline, expected_ids, actual_ids, still_present, corrected, new)
 
@@ -272,7 +272,9 @@ def _print_human(baseline, expected_ids, actual_ids, still_present, corrected, n
         print(f"Verdict: CHANGED ({len(corrected)} corrected, {len(new)} new)")
 
 
-def _format_markdown(baseline, expected_ids, actual_ids, still_present, corrected, new, findings) -> str:
+def _format_markdown(
+    baseline, expected_ids, actual_ids, still_present, corrected, new, findings
+) -> str:
     lines = []
     lines.append(f"# MANTIS Regression Report: {baseline.get('spec_title', '(unknown)')}")
     lines.append("")

@@ -14,7 +14,6 @@ from lab.app import app
 from lab.database import get_connection, reset_db
 from lab.seed import apply_seed
 
-
 ADMIN_KEY = "lab-admin-key"
 EMPLOYEE_KEY = "lab-employee-key"
 
@@ -29,6 +28,7 @@ def client():
 
 
 # --- V1: BOLA (Broken Object Level Authorization) ---
+
 
 def test_v1_employee_can_read_invoice_from_other_branch(client):
     """V1 — BOLA.
@@ -60,6 +60,7 @@ def test_v1_listing_still_filters_correctly(client):
 
 # --- V2: BFLA (Broken Function Level Authorization) ---
 
+
 def test_v2_employee_can_approve_invoice(client):
     """V2 — BFLA.
 
@@ -68,9 +69,7 @@ def test_v2_employee_can_approve_invoice(client):
     Correct behavior: 403 (admin only).
     Vulnerable behavior: 200, and the DB reflects the change.
     """
-    response = client.post(
-        "/invoices/2/approve", headers={"X-API-Key": EMPLOYEE_KEY}
-    )
+    response = client.post("/invoices/2/approve", headers={"X-API-Key": EMPLOYEE_KEY})
     assert response.status_code == 200
     assert response.json()["status"] == "approved"
 
@@ -81,6 +80,7 @@ def test_v2_employee_can_approve_invoice(client):
 
 # --- V3: State skip (invalid transition) ---
 
+
 def test_v3_admin_can_approve_draft_invoice(client):
     """V3 — State skip.
 
@@ -90,9 +90,7 @@ def test_v3_admin_can_approve_draft_invoice(client):
     Correct behavior: 409.
     Vulnerable behavior: 200, and the DB reflects the change.
     """
-    response = client.post(
-        "/invoices/1/approve", headers={"X-API-Key": ADMIN_KEY}
-    )
+    response = client.post("/invoices/1/approve", headers={"X-API-Key": ADMIN_KEY})
     assert response.status_code == 200
     assert response.json()["status"] == "approved"
 
@@ -105,7 +103,5 @@ def test_v3_submit_still_validates_state(client):
 
     Submit must still reject invoices that are not in draft.
     """
-    response = client.post(
-        "/invoices/2/submit", headers={"X-API-Key": EMPLOYEE_KEY}
-    )
+    response = client.post("/invoices/2/submit", headers={"X-API-Key": EMPLOYEE_KEY})
     assert response.status_code == 409

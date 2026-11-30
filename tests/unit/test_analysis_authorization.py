@@ -1,9 +1,8 @@
-﻿"""Unit tests for BFLA and state skip detection with MockTransport."""
+"""Unit tests for BFLA and state skip detection with MockTransport."""
 
 import httpx
-import pytest
 
-from mantis.analysis.authorization import Identity
+from mantis.analysis.authorization import Identity, _assess_severity
 from mantis.analysis.result import AssessmentState
 from mantis.analysis.sequences import detect_bfla, detect_state_skip
 from mantis.core.config import MantisConfig
@@ -15,7 +14,6 @@ from mantis.spec.models import (
     ParameterLocation,
 )
 from mantis.transport.client import MantisClient
-
 
 ADMIN = Identity("admin", "lab-admin-key", "http://127.0.0.1:8000")
 EMPLOYEE = Identity("employee", "lab-employee-key", "http://127.0.0.1:8000")
@@ -42,16 +40,12 @@ def _spec() -> ApiSpec:
     read_op = Operation(
         method=HttpMethod.GET,
         path="/invoices/{invoice_id}",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     approve_op = Operation(
         method=HttpMethod.POST,
         path="/invoices/{invoice_id}/approve",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     return ApiSpec(
         openapi_version="3.1.0",
@@ -67,23 +61,17 @@ def _spec_with_state_ops() -> ApiSpec:
     read_op = Operation(
         method=HttpMethod.GET,
         path="/invoices/{invoice_id}",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     submit_op = Operation(
         method=HttpMethod.POST,
         path="/invoices/{invoice_id}/submit",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     approve_op = Operation(
         method=HttpMethod.POST,
         path="/invoices/{invoice_id}/approve",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     return ApiSpec(
         openapi_version="3.1.0",
@@ -95,6 +83,7 @@ def _spec_with_state_ops() -> ApiSpec:
 
 # --- BFLA ---
 
+
 def test_detects_bfla_when_employee_can_approve():
     """Employee executes approve. Admin can too. Both change state. BFLA."""
 
@@ -102,7 +91,6 @@ def test_detects_bfla_when_employee_can_approve():
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        key = request.headers.get("x-api-key", "")
 
         if path == "/lab/reset":
             state["status"] = "submitted"
@@ -193,16 +181,12 @@ def test_no_bfla_without_reset_endpoint():
     read_op = Operation(
         method=HttpMethod.GET,
         path="/invoices/{invoice_id}",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     approve_op = Operation(
         method=HttpMethod.POST,
         path="/invoices/{invoice_id}/approve",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     spec_without_reset = ApiSpec(
         openapi_version="3.1.0",
@@ -221,6 +205,7 @@ def test_no_bfla_without_reset_endpoint():
 
 # --- State Skip ---
 
+
 def test_detects_state_skip_when_admin_approves_draft():
     """Admin approves a draft invoice directly (V3)."""
 
@@ -228,7 +213,6 @@ def test_detects_state_skip_when_admin_approves_draft():
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        key = request.headers.get("x-api-key", "")
 
         if path == "/lab/reset":
             state["status"] = "draft"
@@ -348,23 +332,17 @@ def test_state_skip_with_allowed_transitions_ignores_order():
     read_op = Operation(
         method=HttpMethod.GET,
         path="/invoices/{invoice_id}",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     approve_op = Operation(
         method=HttpMethod.POST,
         path="/invoices/{invoice_id}/approve",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     submit_op = Operation(
         method=HttpMethod.POST,
         path="/invoices/{invoice_id}/submit",
-        parameters=(
-            Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),
-        ),
+        parameters=(Parameter(name="invoice_id", location=ParameterLocation.PATH, required=True),),
     )
     reset_op = Operation(method=HttpMethod.POST, path="/lab/reset")
     spec = ApiSpec(
@@ -428,24 +406,26 @@ def test_state_skip_skipped_without_reset_endpoint():
 
     assert result.state == AssessmentState.OMITTED
     assert result.findings == ()
-from mantis.analysis.authorization import _assess_severity
 
 
 def test_severity_delete_is_critical():
-    from mantis.spec.models import HttpMethod
     from mantis.analysis.models import Severity
+    from mantis.spec.models import HttpMethod
+
     assert _assess_severity(HttpMethod.DELETE) == Severity.CRITICAL
 
 
 def test_severity_get_with_sensitive_data_is_critical():
-    from mantis.spec.models import HttpMethod
     from mantis.analysis.models import Severity
+    from mantis.spec.models import HttpMethod
+
     data = {"password": "secret123", "email": "a@b.com"}
     assert _assess_severity(HttpMethod.GET, data) == Severity.CRITICAL
 
 
 def test_severity_get_normal_is_high():
-    from mantis.spec.models import HttpMethod
     from mantis.analysis.models import Severity
+    from mantis.spec.models import HttpMethod
+
     data = {"id": 1, "branch_id": "S001"}
     assert _assess_severity(HttpMethod.GET, data) == Severity.HIGH

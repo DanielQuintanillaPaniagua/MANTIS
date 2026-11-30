@@ -12,7 +12,6 @@ from pathlib import Path
 import httpx
 import pytest
 
-
 EXAMPLES = Path(__file__).parent.parent.parent / "examples" / "openapi"
 
 
@@ -46,25 +45,33 @@ def _require_lab():
 
 
 def test_scan_detects_bola():
-    result = _run([
-        str(EXAMPLES / "mantis-lab.json"),
-        "--identity", "admin:lab-admin-key",
-        "--identity", "employee:lab-employee-key",
-        "--no-log",
-    ])
+    result = _run(
+        [
+            str(EXAMPLES / "mantis-lab.json"),
+            "--identity",
+            "admin:lab-admin-key",
+            "--identity",
+            "employee:lab-employee-key",
+            "--no-log",
+        ]
+    )
     assert result.returncode == 1, f"stderr: {result.stderr}\nstdout: {result.stdout}"
     assert "Findings: 2" in result.stdout  # invoices 3 and 4
     assert "BOLA" in result.stdout
 
 
 def test_scan_json_output():
-    result = _run([
-        str(EXAMPLES / "mantis-lab.json"),
-        "--identity", "admin:lab-admin-key",
-        "--identity", "employee:lab-employee-key",
-        "--json",
-        "--no-log",
-    ])
+    result = _run(
+        [
+            str(EXAMPLES / "mantis-lab.json"),
+            "--identity",
+            "admin:lab-admin-key",
+            "--identity",
+            "employee:lab-employee-key",
+            "--json",
+            "--no-log",
+        ]
+    )
     assert result.returncode == 1
     findings = json.loads(result.stdout)
     assert len(findings) == 2
@@ -72,19 +79,26 @@ def test_scan_json_output():
 
 
 def test_scan_missing_identities():
-    result = _run([
-        str(EXAMPLES / "mantis-lab.json"),
-        "--identity", "admin:lab-admin-key",
-    ])
+    result = _run(
+        [
+            str(EXAMPLES / "mantis-lab.json"),
+            "--identity",
+            "admin:lab-admin-key",
+        ]
+    )
     assert result.returncode == 2
     assert "at least two" in result.stderr
 
 
 def test_scan_missing_spec():
-    result = _run([
-        str(EXAMPLES / "nope.json"),
-        "--identity", "admin:lab-admin-key",
-        "--identity", "employee:lab-employee-key",
-    ])
+    result = _run(
+        [
+            str(EXAMPLES / "nope.json"),
+            "--identity",
+            "admin:lab-admin-key",
+            "--identity",
+            "employee:lab-employee-key",
+        ]
+    )
     assert result.returncode == 4
     assert "SpecLoadError" in result.stderr

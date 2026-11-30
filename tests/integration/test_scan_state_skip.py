@@ -12,7 +12,6 @@ from mantis.spec.loader import load_spec
 from mantis.spec.parser import parse_spec
 from mantis.transport.client import MantisClient
 
-
 EXAMPLES = Path(__file__).parent.parent.parent / "examples" / "openapi"
 LAB_URL = "http://127.0.0.1:8000"
 ADMIN_KEY = "lab-admin-key"
@@ -75,6 +74,8 @@ def test_state_skip_is_deterministic():
     ids_a = sorted(f.id for f in _run())
     ids_b = sorted(f.id for f in _run())
     assert ids_a == ids_b
+
+
 def test_state_skip_with_allowed_transitions():
     """With allowed_transitions declared, state skip is detected correctly."""
     # RESETEAR EL LAB PARA ASEGURAR QUE HAY UN DRAFT

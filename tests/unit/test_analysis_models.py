@@ -1,5 +1,7 @@
 """Unit tests for analysis models."""
 
+from dataclasses import FrozenInstanceError
+
 import pytest
 
 from mantis.analysis.models import (
@@ -36,7 +38,7 @@ def test_evidence_is_frozen():
         url="http://127.0.0.1:8000/invoices/1",
         status=200,
     )
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         e.status = 500  # type: ignore[misc]
 
 

@@ -17,7 +17,6 @@ from pathlib import Path
 import httpx
 import pytest
 
-
 EXAMPLES = Path(__file__).parent.parent.parent / "examples" / "openapi"
 LAB_URL = "http://127.0.0.1:8000"
 
@@ -55,18 +54,25 @@ def _require_lab():
 
 
 def _scan_default() -> list[dict]:
-    result = _run_scan([
-        str(EXAMPLES / "mantis-lab.json"),
-        "--identity", "admin:lab-admin-key",
-        "--identity", "employee:lab-employee-key",
-        "--json",
-        "--no-log",
-    ])
-    assert result.returncode == 1, f"expected exit 1, got {result.returncode}. stderr: {result.stderr}"
+    result = _run_scan(
+        [
+            str(EXAMPLES / "mantis-lab.json"),
+            "--identity",
+            "admin:lab-admin-key",
+            "--identity",
+            "employee:lab-employee-key",
+            "--json",
+            "--no-log",
+        ]
+    )
+    assert result.returncode == 1, (
+        f"expected exit 1, got {result.returncode}. stderr: {result.stderr}"
+    )
     return json.loads(result.stdout)
 
 
 # --- Determinism ---
+
 
 def test_scan_is_deterministic():
     """Two consecutive scans produce identical findings."""
@@ -90,6 +96,7 @@ def test_scan_after_reset_produces_same_results():
 
 
 # --- Correct number of findings (no false positives) ---
+
 
 def test_scan_finds_exactly_two_v1_findings():
     """V1 affects exactly invoices 3 and 4 (Sur, employee is Norte)."""
@@ -125,9 +132,7 @@ def test_findings_are_on_sur_invoices():
             url = ev["url"]
             resource_id = url.rstrip("/").rsplit("/", 1)[-1]
             flagged_urls.add(resource_id)
-    assert flagged_urls == {"3", "4"}, (
-        f"Expected resources 3 and 4, got {flagged_urls}"
-    )
+    assert flagged_urls == {"3", "4"}, f"Expected resources 3 and 4, got {flagged_urls}"
 
 
 def test_no_findings_on_norte_invoices():
@@ -144,25 +149,23 @@ def test_no_findings_on_norte_invoices():
 
 # --- No false positives from other vulnerabilities ---
 
+
 def test_scan_does_not_report_v2():
     """V2 (BFLA on /approve) is not detected by MK-005. Only V1."""
     findings = _scan_default()
     for f in findings:
-        assert "/approve" not in f["operation_path"], (
-            f"MK-005 should not detect V2 yet: {f['id']}"
-        )
+        assert "/approve" not in f["operation_path"], f"MK-005 should not detect V2 yet: {f['id']}"
 
 
 def test_scan_does_not_report_v3():
     """V3 (state skip) is not detected by MK-005. Only V1."""
     findings = _scan_default()
     for f in findings:
-        assert "submit" not in f["operation_path"], (
-            f"MK-005 should not detect V3: {f['id']}"
-        )
+        assert "submit" not in f["operation_path"], f"MK-005 should not detect V3: {f['id']}"
 
 
 # --- Finding content ---
+
 
 def test_findings_have_evidence():
     findings = _scan_default()
@@ -191,15 +194,20 @@ def test_findings_mention_branch_mismatch():
 
 # --- Edge cases ---
 
+
 def test_scan_with_identical_identities_finds_nothing():
     """If both identities are the same, no BOLA can be detected."""
-    result = _run_scan([
-        str(EXAMPLES / "mantis-lab.json"),
-        "--identity", "admin:lab-admin-key",
-        "--identity", "admin2:lab-admin-key",
-        "--json",
-        "--no-log",
-    ])
+    result = _run_scan(
+        [
+            str(EXAMPLES / "mantis-lab.json"),
+            "--identity",
+            "admin:lab-admin-key",
+            "--identity",
+            "admin2:lab-admin-key",
+            "--json",
+            "--no-log",
+        ]
+    )
     assert result.returncode == 0, f"stderr: {result.stderr}"
     findings = json.loads(result.stdout)
     assert findings == []
@@ -207,13 +215,17 @@ def test_scan_with_identical_identities_finds_nothing():
 
 def test_scan_against_spec_without_object_operations():
     """minimal-valid.json has only GET /ping. No BOLA possible."""
-    result = _run_scan([
-        str(EXAMPLES / "minimal-valid.json"),
-        "--identity", "admin:lab-admin-key",
-        "--identity", "employee:lab-employee-key",
-        "--json",
-        "--no-log",
-    ])
+    result = _run_scan(
+        [
+            str(EXAMPLES / "minimal-valid.json"),
+            "--identity",
+            "admin:lab-admin-key",
+            "--identity",
+            "employee:lab-employee-key",
+            "--json",
+            "--no-log",
+        ]
+    )
     assert result.returncode == 0, f"stderr: {result.stderr}"
     findings = json.loads(result.stdout)
     assert findings == []

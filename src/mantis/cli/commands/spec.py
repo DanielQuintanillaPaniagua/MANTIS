@@ -34,7 +34,9 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         help="Print a summary of an OpenAPI spec.",
         description="Parse a local OpenAPI spec and print a summary.",
     )
-    inspect_parser.add_argument("path", type=Path, help="Path to the spec file (.json, .yaml, .yml)")
+    inspect_parser.add_argument(
+        "path", type=Path, help="Path to the spec file (.json, .yaml, .yml)"
+    )
     inspect_parser.add_argument(
         "--json",
         action="store_true",

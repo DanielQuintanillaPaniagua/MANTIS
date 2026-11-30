@@ -5,9 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
-
 EXAMPLES = Path(__file__).parent.parent.parent / "examples" / "openapi"
 
 
@@ -60,9 +57,7 @@ def test_inspect_json_output():
 def test_inspect_json_preserves_and_or():
     result = _run(["inspect", str(EXAMPLES / "with-security.yaml"), "--json"])
     data = json.loads(result.stdout)
-    admin_op = next(
-        op for op in data["operations"] if op["path"] == "/admin"
-    )
+    admin_op = next(op for op in data["operations"] if op["path"] == "/admin")
     # Two OR alternatives
     assert len(admin_op["security"]) == 2
     # First alternative: OAuth2 AND MTLS

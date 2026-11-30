@@ -50,6 +50,7 @@ def _sample_finding() -> Finding:
 
 # --- JSON ---
 
+
 def test_json_empty():
     result = format_findings_json((), spec_title="Test")
     data = json.loads(result)
@@ -90,6 +91,7 @@ def test_json_is_valid_utf8():
 
 
 # --- Markdown ---
+
 
 def test_markdown_empty():
     result = format_findings_markdown((), spec_title="Test")
