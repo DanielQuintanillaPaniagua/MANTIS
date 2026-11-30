@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from mantis.spec.errors import SpecReferenceError, SpecValidationError, SpecVersionError
+from mantis.spec.errors import SpecValidationError, SpecVersionError
 from mantis.spec.models import (
     ApiSpec,
     HttpMethod,
@@ -91,10 +91,7 @@ def _validate_version(version: Any) -> str:
     if version.startswith("3.0.") or version.startswith("3.1."):
         return version
 
-    raise SpecVersionError(
-        f"Unsupported OpenAPI version: '{version}'. "
-        f"Supported: 3.0.x, 3.1.x"
-    )
+    raise SpecVersionError(f"Unsupported OpenAPI version: '{version}'. Supported: 3.0.x, 3.1.x")
 
 
 def _require_str(obj: dict[str, Any], key: str) -> str:
@@ -134,9 +131,7 @@ def _extract_operations(
             if not isinstance(raw_op, dict):
                 continue
             operations.append(
-                _build_operation(
-                    path, method_enum, raw_op, path_params, global_security
-                )
+                _build_operation(path, method_enum, raw_op, path_params, global_security)
             )
     return tuple(operations)
 
@@ -149,11 +144,7 @@ def _build_operation(
     global_security: tuple[SecurityRequirement, ...],
 ) -> Operation:
     tags_raw = raw.get("tags", [])
-    tags = (
-        tuple(t for t in tags_raw if isinstance(t, str))
-        if isinstance(tags_raw, list)
-        else ()
-    )
+    tags = tuple(t for t in tags_raw if isinstance(t, str)) if isinstance(tags_raw, list) else ()
 
     op_params = _extract_parameters(raw.get("parameters", []))
     merged_params = _merge_parameters(inherited, op_params)
@@ -197,7 +188,8 @@ def _extract_parameters(raw_params: Any) -> tuple[Parameter, ...]:
         except ValueError:
             continue  # unknown location, skip
 
-        schema = raw.get("schema") if isinstance(raw.get("schema"), dict) else {}
+        raw_schema = raw.get("schema")
+        schema: dict[str, Any] = raw_schema if isinstance(raw_schema, dict) else {}
 
         result.append(
             Parameter(
@@ -205,8 +197,12 @@ def _extract_parameters(raw_params: Any) -> tuple[Parameter, ...]:
                 location=location,
                 required=bool(raw.get("required", location == ParameterLocation.PATH)),
                 schema_type=schema.get("type") if isinstance(schema.get("type"), str) else None,
-                schema_format=schema.get("format") if isinstance(schema.get("format"), str) else None,
-                description=raw.get("description") if isinstance(raw.get("description"), str) else None,
+                schema_format=schema.get("format")
+                if isinstance(schema.get("format"), str)
+                else None,
+                description=raw.get("description")
+                if isinstance(raw.get("description"), str)
+                else None,
             )
         )
     return tuple(result)
@@ -220,13 +216,16 @@ def _merge_parameters(
 
     Operation params override inherited ones on (name, location).
     """
-    key = lambda p: (p.name, p.location)
-    merged: dict[tuple[str, ParameterLocation], Parameter] = {
-        key(p): p for p in inherited
-    }
+
+    def key(p: Parameter) -> tuple[str, ParameterLocation]:
+        return (p.name, p.location)
+
+    merged: dict[tuple[str, ParameterLocation], Parameter] = {key(p): p for p in inherited}
     for p in operation:
         merged[key(p)] = p
     return tuple(merged.values())
+
+
 def _extract_request_body(raw: Any) -> RequestBody | None:
     if not isinstance(raw, dict):
         return None
@@ -288,6 +287,8 @@ def _extract_responses(raw: Any) -> tuple[Response, ...]:
     # Sort by status code for determinism (2xx, 4xx, 5xx, default last)
     result.sort(key=lambda r: (r.status_code == "default", r.status_code))
     return tuple(result)
+
+
 def _extract_security_schemes(components: Any) -> tuple[SecurityScheme, ...]:
     if not isinstance(components, dict):
         return ()
@@ -310,11 +311,19 @@ def _extract_security_schemes(components: Any) -> tuple[SecurityScheme, ...]:
             SecurityScheme(
                 name=name,
                 type=scheme_type,
-                api_key_name=scheme_raw.get("name") if isinstance(scheme_raw.get("name"), str) else None,
+                api_key_name=scheme_raw.get("name")
+                if isinstance(scheme_raw.get("name"), str)
+                else None,
                 api_key_in=scheme_raw.get("in") if isinstance(scheme_raw.get("in"), str) else None,
-                http_scheme=scheme_raw.get("scheme") if isinstance(scheme_raw.get("scheme"), str) else None,
-                openid_connect_url=scheme_raw.get("openIdConnectUrl") if isinstance(scheme_raw.get("openIdConnectUrl"), str) else None,
-                description=scheme_raw.get("description") if isinstance(scheme_raw.get("description"), str) else None,
+                http_scheme=scheme_raw.get("scheme")
+                if isinstance(scheme_raw.get("scheme"), str)
+                else None,
+                openid_connect_url=scheme_raw.get("openIdConnectUrl")
+                if isinstance(scheme_raw.get("openIdConnectUrl"), str)
+                else None,
+                description=scheme_raw.get("description")
+                if isinstance(scheme_raw.get("description"), str)
+                else None,
             )
         )
     return tuple(result)

@@ -7,8 +7,9 @@ without re-running the whole scan.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from enum import StrEnum
+from dataclasses import dataclass
+
+from mantis._compat import StrEnum
 
 
 class FindingType(StrEnum):

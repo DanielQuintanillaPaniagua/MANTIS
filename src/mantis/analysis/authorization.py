@@ -16,6 +16,7 @@ This module does NOT know V1 exists. It follows the generic rule:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
@@ -30,7 +31,6 @@ from mantis.analysis.result import AssessmentState, ScanResult
 from mantis.core.config import MantisConfig
 from mantis.spec.models import ApiSpec, HttpMethod, Operation
 from mantis.transport.client import MantisClient
-
 
 MAX_LISTED_RESOURCES = 20
 FALLBACK_ID_RANGE = range(1, 11)
@@ -78,7 +78,7 @@ def detect_bola(
 
     lister = identities[0]
     lister_scope = scopes[lister.name]
-    
+
     findings: list[Finding] = []
     seen: set[tuple[str, str, str]] = set()
     used_fallback = False
@@ -129,13 +129,18 @@ def detect_bola(
 
     if findings:
         return ScanResult(state=AssessmentState.CONFIRMED, findings=tuple(findings))
-    
+
     if all(s is None for s in scopes.values()):
-        return ScanResult(state=AssessmentState.INCONCLUSIVE, reason="Could not resolve scope for any identity")
-        
+        return ScanResult(
+            state=AssessmentState.INCONCLUSIVE, reason="Could not resolve scope for any identity"
+        )
+
     if used_fallback:
-        return ScanResult(state=AssessmentState.INCONCLUSIVE, reason="Could not enumerate resources, used fallback IDs")
-        
+        return ScanResult(
+            state=AssessmentState.INCONCLUSIVE,
+            reason="Could not enumerate resources, used fallback IDs",
+        )
+
     return ScanResult(state=AssessmentState.NOT_FOUND)
 
 
@@ -173,9 +178,13 @@ def detect_bola_write(
 
         for resource_id in resource_ids[:3]:
             if not _reset_lab(client, lister, config):
-                return ScanResult(state=AssessmentState.INCONCLUSIVE, reason="Reset failed before write test.")
+                return ScanResult(
+                    state=AssessmentState.INCONCLUSIVE, reason="Reset failed before write test."
+                )
 
-            url_read = lister.base_url.rstrip("/") + read_path.replace("{" + path_param + "}", resource_id)
+            url_read = lister.base_url.rstrip("/") + read_path.replace(
+                "{" + path_param + "}", resource_id
+            )
             try:
                 resp_init = client.get(url_read, headers=lister.headers())
                 initial_state = resp_init.json()
@@ -183,15 +192,18 @@ def detect_bola_write(
                 continue
 
             for identity in identities[1:]:
-                url_write = identity.base_url.rstrip("/") + op.path.replace("{" + path_param + "}", resource_id)
-                payload = {"status": "hacked_by_mantis"} if op.method in (HttpMethod.PUT, HttpMethod.PATCH) else None
+                url_write = identity.base_url.rstrip("/") + op.path.replace(
+                    "{" + path_param + "}", resource_id
+                )
+                payload = (
+                    {"status": "hacked_by_mantis"}
+                    if op.method in (HttpMethod.PUT, HttpMethod.PATCH)
+                    else None
+                )
 
                 try:
                     resp_write = client.request(
-                        op.method.value, 
-                        url_write, 
-                        headers=identity.headers(),
-                        json=payload
+                        op.method.value, url_write, headers=identity.headers(), json=payload
                     )
                 except httpx.HTTPError:
                     continue
@@ -201,12 +213,20 @@ def detect_bola_write(
                     reset_ok = _reset_lab(client, lister, config)
                     restored = False
                     if reset_ok:
-                        restored = _verify_state(client, lister, read_path, path_param, resource_id, initial_state, config)
-                    
+                        restored = _verify_state(
+                            client,
+                            lister,
+                            read_path,
+                            path_param,
+                            resource_id,
+                            initial_state,
+                            config,
+                        )
+
                     if not restored:
                         return ScanResult(
                             state=AssessmentState.INCONCLUSIVE,
-                            reason=f"Could not restore state after {op.method.value} on resource {resource_id}. Aborting."
+                            reason=f"Could not restore state after {op.method.value} on resource {resource_id}. Aborting.",
                         )
 
                     findings.append(
@@ -221,17 +241,27 @@ def detect_bola_write(
                             summary=f"{identity.name} could {op.method.value} resource {resource_id}",
                             details=f"Identity '{identity.name}' executed {op.method.value} {op.path} on resource {resource_id} and received {resp_write.status_code}.",
                             evidence=(
-                                Evidence(description="Read initial state", method="GET", url=url_read, status=200),
-                                Evidence(description=f"Unauthorized {op.method.value}", method=op.method.value, url=url_write, status=resp_write.status_code),
+                                Evidence(
+                                    description="Read initial state",
+                                    method="GET",
+                                    url=url_read,
+                                    status=200,
+                                ),
+                                Evidence(
+                                    description=f"Unauthorized {op.method.value}",
+                                    method=op.method.value,
+                                    url=url_write,
+                                    status=resp_write.status_code,
+                                ),
                             ),
                             reproduction=(
-                                f"1. Reset lab",
+                                "1. Reset lab",
                                 f"2. As {identity.name}, execute {op.method.value} {url_write}",
-                                f"3. Expected 403, got {resp_write.status_code}"
-                            )
+                                f"3. Expected 403, got {resp_write.status_code}",
+                            ),
                         )
                     )
-                    break 
+                    break
 
     if findings:
         return ScanResult(state=AssessmentState.CONFIRMED, findings=tuple(findings))
@@ -271,7 +301,7 @@ def _verify_state(
     read_path: str,
     path_param: str,
     resource_id: str,
-    expected_state: dict[str, str],
+    expected_state: dict[str, Any],
     config: MantisConfig,
 ) -> bool:
     url = identity.base_url.rstrip("/") + read_path.replace("{" + path_param + "}", resource_id)
@@ -285,8 +315,13 @@ def _verify_state(
         data = response.json()
     except ValueError:
         return False
+    if not isinstance(data, dict):
+        return False
     for field, expected_value in expected_state.items():
-        if field in data and str(data[field]) != expected_value:
+        # Both sides are decoded JSON, so compare values directly. Comparing
+        # str(data[field]) against the raw value made every non-string field
+        # (ids, numbers, booleans, nulls) look "not restored".
+        if field in data and data[field] != expected_value:
             return False
     return True
 
@@ -303,6 +338,15 @@ def _parent_path(path: str) -> str | None:
         return None
     parent = path.split("/{", 1)[0]
     return parent if parent else None
+
+
+def _derive_read_path(operation_path: str, path_param: str) -> str | None:
+    """Return the path up to and including `{path_param}` (the resource read path)."""
+    marker = "{" + path_param + "}"
+    if marker not in operation_path:
+        return None
+    idx = operation_path.index(marker) + len(marker)
+    return operation_path[:idx]
 
 
 def _list_resource_ids(

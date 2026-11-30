@@ -18,23 +18,19 @@ less reliable (documented limitation).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import httpx
-from mantis.analysis.result import AssessmentState, ScanResult
 
-from mantis.analysis.authorization import Identity, _assess_severity
+from mantis.analysis.authorization import Identity, _assess_severity, _derive_read_path
 from mantis.analysis.models import (
     Confidence,
     Evidence,
     Finding,
     FindingType,
-    Severity,
 )
+from mantis.analysis.result import AssessmentState, ScanResult
 from mantis.core.config import MantisConfig
 from mantis.spec.models import ApiSpec, HttpMethod, Operation
 from mantis.transport.client import MantisClient
-
 
 STATE_CHANGING_METHODS = {
     HttpMethod.POST,
@@ -64,7 +60,9 @@ def detect_bfla(
     findings: list[Finding] = []
 
     if not config.privileged_operations:
-        return ScanResult(state=AssessmentState.OMITTED, reason="No privileged_operations configured.")
+        return ScanResult(
+            state=AssessmentState.OMITTED, reason="No privileged_operations configured."
+        )
 
     for op in spec.operations:
         if op.method not in STATE_CHANGING_METHODS:
@@ -192,13 +190,9 @@ def _execute(
     with no body). For APIs that require a body on PUT/PATCH/POST, this
     will fail or produce misleading results. Documented in MK-006.md.
     """
-    url = identity.base_url.rstrip("/") + operation.path.replace(
-        "{" + param + "}", resource_id
-    )
+    url = identity.base_url.rstrip("/") + operation.path.replace("{" + param + "}", resource_id)
     try:
-        response = client.request(
-            operation.method.value, url, headers=identity.headers()
-        )
+        response = client.request(operation.method.value, url, headers=identity.headers())
     except httpx.HTTPError:
         return 0
     return response.status_code
@@ -229,13 +223,9 @@ def _probe_bfla(
     # Probe with A
     if not _reset_lab(client, identity_a, config):
         return None
-    state_a_before = _get_state(
-        client, identity_a, read_op.path, path_param, resource_id, config
-    )
+    state_a_before = _get_state(client, identity_a, read_op.path, path_param, resource_id, config)
     status_a = _execute(client, identity_a, operation, path_param, resource_id)
-    state_a_after = _get_state(
-        client, identity_a, read_op.path, path_param, resource_id, config
-    )
+    state_a_after = _get_state(client, identity_a, read_op.path, path_param, resource_id, config)
 
     if status_a not in (200, 201, 204):
         return None
@@ -247,13 +237,9 @@ def _probe_bfla(
     # Probe with B
     if not _reset_lab(client, identity_a, config):
         return None
-    state_b_before = _get_state(
-        client, identity_b, read_op.path, path_param, resource_id, config
-    )
+    state_b_before = _get_state(client, identity_b, read_op.path, path_param, resource_id, config)
     status_b = _execute(client, identity_b, operation, path_param, resource_id)
-    state_b_after = _get_state(
-        client, identity_b, read_op.path, path_param, resource_id, config
-    )
+    state_b_after = _get_state(client, identity_b, read_op.path, path_param, resource_id, config)
 
     if status_b not in (200, 201, 204):
         return None
@@ -266,13 +252,15 @@ def _probe_bfla(
         Evidence(
             description=f"{identity_a.name} executes {operation.method.value} {operation.path} on resource {resource_id}",
             method=operation.method.value,
-            url=identity_a.base_url.rstrip("/") + operation.path.replace("{" + path_param + "}", resource_id),
+            url=identity_a.base_url.rstrip("/")
+            + operation.path.replace("{" + path_param + "}", resource_id),
             status=status_a,
         ),
         Evidence(
             description=f"{identity_b.name} executes {operation.method.value} {operation.path} on resource {resource_id}",
             method=operation.method.value,
-            url=identity_b.base_url.rstrip("/") + operation.path.replace("{" + path_param + "}", resource_id),
+            url=identity_b.base_url.rstrip("/")
+            + operation.path.replace("{" + path_param + "}", resource_id),
             status=status_b,
         ),
     )
@@ -300,9 +288,9 @@ def _probe_bfla(
         ),
         evidence=evidence,
         reproduction=(
-            f"1. Reset lab",
+            "1. Reset lab",
             f"2. As {identity_a.name}, execute {operation.method.value} {operation.path.replace('{' + path_param + '}', resource_id)} -> {state_transition_a}",
-            f"3. Reset lab",
+            "3. Reset lab",
             f"4. As {identity_b.name}, execute {operation.method.value} {operation.path.replace('{' + path_param + '}', resource_id)} -> {state_transition_b}",
             f"5. Expected 403 for {identity_b.name}, got {status_b}",
         ),
@@ -322,14 +310,6 @@ def _describe_transition(before: dict[str, str], after: dict[str, str]) -> str:
         if key in after and before[key] != after[key]:
             parts.append(f"{key}: {before[key]} -> {after[key]}")
     return ", ".join(parts) or "(no change)"
-
-
-def _derive_read_path(operation_path: str, path_param: str) -> str | None:
-    marker = "{" + path_param + "}"
-    if marker not in operation_path:
-        return None
-    idx = operation_path.index(marker) + len(marker)
-    return operation_path[:idx]
 
 
 def _is_privileged(path: str, privileged_operations: tuple[str, ...]) -> bool:
@@ -373,7 +353,9 @@ def detect_state_skip(
         state_ops.append((op, path_param, read_op))
 
     if len(state_ops) < 2:
-        return ScanResult(state=AssessmentState.OMITTED, reason="Not enough state-changing operations found.")
+        return ScanResult(
+            state=AssessmentState.OMITTED, reason="Not enough state-changing operations found."
+        )
 
     allowed = _parse_transitions(config.allowed_transitions)
     natural_op_paths: set[str] = set()
@@ -409,7 +391,9 @@ def detect_state_skip(
                 natural_op_paths.add(op.path)
 
         if not natural_op_paths:
-            return ScanResult(state=AssessmentState.INCONCLUSIVE, reason="Could not determine natural transition.")
+            return ScanResult(
+                state=AssessmentState.INCONCLUSIVE, reason="Could not determine natural transition."
+            )
     else:
         for op, path_param, read_op in state_ops:
             if not _reset_lab(client, resetter, config):
@@ -436,7 +420,9 @@ def detect_state_skip(
             break
 
     if not natural_op_paths:
-        return ScanResult(state=AssessmentState.INCONCLUSIVE, reason="Could not determine natural transition.")
+        return ScanResult(
+            state=AssessmentState.INCONCLUSIVE, reason="Could not determine natural transition."
+        )
 
     findings: list[Finding] = []
     for op, path_param, read_op in state_ops:
@@ -445,9 +431,7 @@ def detect_state_skip(
 
         if not _reset_lab(client, resetter, config):
             continue
-        draft_id = _find_draft_resource(
-            client, primary_identity, read_op.path, path_param, config
-        )
+        draft_id = _find_draft_resource(client, primary_identity, read_op.path, path_param, config)
         if draft_id is None:
             continue
         status_before = _get_state(

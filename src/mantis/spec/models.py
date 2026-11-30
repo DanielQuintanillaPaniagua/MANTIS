@@ -10,7 +10,8 @@ All models are frozen (immutable). They are pure data.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
+
+from mantis._compat import StrEnum
 
 
 class HttpMethod(StrEnum):
