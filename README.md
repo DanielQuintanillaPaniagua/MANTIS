@@ -1,18 +1,51 @@
-# MANTIS
+<p align="center">
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0a0a0a,50:2f6b1f,100:0a0a0a&height=220&section=header&text=MANTIS&fontSize=50&fontColor=9be564&desc=API%20Authorization%20Testing&descSize=20&descAlignY=75&animation=fadeIn"/>
+</p>
 
-[![CI](https://github.com/DanielQuintanillaPaniagua/MANTIS/actions/workflows/ci.yml/badge.svg)](https://github.com/DanielQuintanillaPaniagua/MANTIS/actions/workflows/ci.yml)
-[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+<p align="center">
+  <a href="https://github.com/DanielQuintanillaPaniagua/MANTIS/actions/workflows/ci.yml">
+    <img src="https://github.com/DanielQuintanillaPaniagua/MANTIS/actions/workflows/ci.yml/badge.svg"/>
+  </a>
+  <img src="https://img.shields.io/badge/Language-Python%203.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Spec-OpenAPI%203.0%20%7C%203.1-6BA539?style=for-the-badge&logo=openapiinitiative&logoColor=white"/>
+  <img src="https://img.shields.io/badge/Type-API%20Security-2f6b1f?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/License-GPL--v3-blue?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/Version-v0.1.0%20alpha-9be564?style=for-the-badge"/>
+</p>
 
-**MANTIS finds authorization flaws in APIs that other scanners miss.** You give it an
-OpenAPI spec and two or more test identities (for example `admin` and `employee`). It replays
-the same operations as each identity, compares the answers, and reports where an identity
-can do something it should not be able to do.
+<p align="center">
+  <b>Finds the authorization flaws other API scanners miss.</b><br/>
+  Give it an OpenAPI spec and two or more identities. It replays every operation as each one and reports who can do what they should not.
+</p>
 
-> ⚠️ **Authorized testing only.** Use MANTIS only against systems you own or have explicit
-> written permission to test. See [Responsible use](#responsible-use).
+> ⚠️ **Authorized testing only.** Use MANTIS only against systems you own or have explicit written permission to test. See the *Responsible use* section below.
 
-## What it detects
+---
+
+<p align="center">
+
+```
+  admin     ─┐
+              ├─►  same operation, replayed per identity  ─►  compare answers  ─►  findings
+  employee  ─┘
+
+        "An identity touching something it does not own is suspicious —
+                    and MANTIS proves it with a verified request."
+```
+
+</p>
+
+---
+
+## 🦗 The Idea
+
+A praying mantis waits, motionless, and then strikes once, precisely. MANTIS tries to work the same way: few requests, each one with a purpose, and a result you can verify.
+
+Most scanners fuzz inputs. MANTIS asks a different question: **can this identity do something it should not be able to do?** It does this with a matrix of identities, so it fits the flaws that depend on *who* is calling: broken object-level and function-level authorization, and business flows that can be skipped.
+
+---
+
+## 🔍 What it detects
 
 | Type | Meaning | Example in the bundled lab |
 |---|---|---|
@@ -20,22 +53,51 @@ can do something it should not be able to do.
 | **BFLA** (Broken Function Level Authorization) | A low-privilege identity runs an operation reserved for privileged ones | `employee` calls `POST /invoices/{id}/approve` |
 | **State skip** | An operation moves a resource to a state the business flow does not allow | An invoice goes from `draft` straight to `approved`, skipping `submitted` |
 
-The detection rules are generic: MANTIS does not know in advance which operation in the lab
-is vulnerable. It follows the rule "an identity touching something it does not own is
-suspicious" and proves it with a verified request.
+The detection rules are generic: MANTIS does not know in advance which operation in the lab is vulnerable.
 
-## Quick start
+---
 
-MANTIS needs Python 3.10 or newer. The lab (a deliberately vulnerable API) is only available
-from a source checkout.
+## ✨ Features
 
 ```bash
+✓ OpenAPI 3.0.x / 3.1.x loading into a normalized operation model
+✓ Multi-identity authorization matrix (two or more identities)
+✓ BOLA on reads, and on PUT / PATCH / DELETE with a verified reset
+✓ BFLA and state-skip detection with --sequences
+✓ Honest result states: CONFIRMED · NOT_FOUND · OMITTED · INCONCLUSIVE
+✓ Fail-closed target policy: allow-list checked before every request
+✓ Request budget, no redirects, redacted evidence log
+✓ JSON and Markdown reports (--format)
+✓ Baselines and regression runs: still_present · corrected · new
+✓ Exit codes ready for CI pipelines
+✓ Bundled vulnerable lab (FastAPI + SQLite)
+✓ Optional Django dashboard (login required)
+✓ Python 3.10 – 3.13 · ruff · mypy · GitHub Actions
+✓ GPL v3 — open source, fully auditable
+```
+
+---
+
+## 🚀 Installation
+
+MANTIS needs Python 3.10 or newer. The lab (a deliberately vulnerable API) is only available from a source checkout.
+
+```bash
+# Clone the repository
 git clone https://github.com/DanielQuintanillaPaniagua/MANTIS.git
 cd MANTIS
+
+# Create a virtual environment
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+
+# Install MANTIS with the lab and the dev tools
 pip install -e ".[dev,lab]"
 ```
+
+---
+
+## 📖 Usage
 
 Start the lab in one terminal (it binds to `127.0.0.1:8000` only):
 
@@ -87,6 +149,18 @@ Findings: 5
 ...
 ```
 
+### Commands
+
+| Command | What it does |
+|---|---|
+| `mantis spec inspect <spec> [--json] [--security]` | Parses a local OpenAPI 3.0.x or 3.1.x file and prints the normalized operations. Sends no HTTP requests. |
+| `mantis scan <spec> --identity NAME:KEY ...` | Runs the detectors. Add `--sequences` for BFLA and state skip. Output formats: `--format human\|json\|markdown`. |
+| `mantis scan ... --save-baseline FILE` | Saves the expected findings. The baseline stores identity names, never API keys. |
+| `mantis regression run <baseline> --identity ...` | Re-runs the scan and compares: `still_present`, `corrected`, `new`. |
+| `mantis ping <url>` | Sends one GET and reports the result (useful to check the policy). |
+
+Keys can also come from the environment: `--identity admin` with `MANTIS_KEY_ADMIN` set.
+
 ### Exit codes
 
 | Code | Meaning |
@@ -100,56 +174,46 @@ Findings: 5
 
 Because `1` means "findings", `mantis scan` can gate a CI pipeline directly.
 
-## Commands
+---
 
-| Command | What it does |
-|---|---|
-| `mantis spec inspect <spec> [--json] [--security]` | Parses a local OpenAPI 3.0.x or 3.1.x file and prints the normalized operations. Sends no HTTP requests. |
-| `mantis scan <spec> --identity NAME:KEY ...` | Runs the detectors. Add `--sequences` for BFLA and state skip. Output formats: `--format human\|json\|markdown`. |
-| `mantis scan ... --save-baseline FILE` | Saves the expected findings. The baseline stores identity names, never API keys. |
-| `mantis regression run <baseline> --identity ...` | Re-runs the scan and compares: `still_present`, `corrected`, `new`. |
-| `mantis ping <url>` | Sends one GET and reports the result (useful to check the policy). |
-
-Keys can also come from the environment: `--identity admin` with `MANTIS_KEY_ADMIN` set.
-
-## How MANTIS keeps its scans safe
+## 🔐 How MANTIS keeps its scans safe
 
 MANTIS is a security tool, so the tool itself is built to fail closed.
 
-- **Target policy.** Before every request, the destination is checked against an allow-list.
-  The default allows only `127.0.0.1`, `localhost` and `::1` on port `8000`.
-  Anything else is rejected before a packet is sent. Redirects are never followed.
-- **Request budget.** Defaults are 20 requests per scan and 20 per minute. Raise the first
-  with `--max-requests`.
-- **Writes need a way back.** PUT, PATCH and DELETE are only tried when you provide
-  `--reset-endpoint`. After each successful write, MANTIS resets the target and verifies the
-  state was restored. If it cannot, the scan aborts as `INCONCLUSIVE`.
-- **Honest results.** Each detector reports `CONFIRMED`, `NOT_FOUND`, `OMITTED` or
-  `INCONCLUSIVE`, so "no findings" is never confused with "not tested".
-- **Redacted evidence.** API keys and tokens are masked in the request log. Response bodies
-  are not logged.
+```
+[spec + identities]
+        ↓
+  Target policy          ← allow-list checked before every request
+        ↓
+  Request budget         ← 20 per scan / 20 per minute by default
+        ↓
+  Replay + compare       ← no redirects, writes only with a verified reset
+        ↓
+  Redacted evidence      ← API keys masked, response bodies never logged
+```
 
-## Limitations
+- **Target policy.** The default allows only `127.0.0.1`, `localhost` and `::1` on port `8000`. Anything else is rejected before a packet is sent. Redirects are never followed.
+- **Request budget.** Defaults are 20 requests per scan and 20 per minute. Raise the first with `--max-requests`.
+- **Writes need a way back.** PUT, PATCH and DELETE are only tried when you provide `--reset-endpoint`. After each successful write, MANTIS resets the target and verifies the state was restored. If it cannot, the scan aborts as `INCONCLUSIVE`.
+- **Honest results.** Each detector reports `CONFIRMED`, `NOT_FOUND`, `OMITTED` or `INCONCLUSIVE`, so "no findings" is never confused with "not tested".
+- **Redacted evidence.** API keys and tokens are masked in the request log. Response bodies are not logged.
+
+---
+
+## 🧭 Limitations
 
 Please read these before relying on MANTIS:
 
-- **Local targets only (for now).** The CLI has no option to change the allowed hosts or
-  ports, so a scan can only reach `127.0.0.1:8000` unless you change `MantisConfig` in code.
-  This is deliberate while the safety model matures, and the main item for the next milestone.
-- **Header API-key auth only.** Identities authenticate with an `X-API-Key` header. Bearer
-  tokens, JWT, cookies and OAuth flows are not supported yet.
-- **It needs some cooperation from the API.** Scope detection calls an identity endpoint
-  (`/me`, `/users/me` or `/profile`) that exposes an ownership field such as `branch_id`.
-  Write, BFLA and state-skip tests need a reset endpoint.
-- **Not validated against third-party targets yet.** The plan to test against
-  [VAmPI](https://github.com/erev0s/VAmPI) and [OWASP crAPI](https://github.com/OWASP/crAPI)
-  is documented in [`docs/validation/MK-009-results.md`](docs/validation/MK-009-results.md),
-  but those runs have not been done. Treat detection quality outside the lab as unproven.
-- **Heuristics, not proof.** An identity with legitimately broad access (for example a
-  manager of several branches) can look like a BOLA finding. Review every finding.
-- **It complements other tools.** See [`docs/COMPARISON.md`](docs/COMPARISON.md).
+- **Local targets only (for now).** The CLI has no option to change the allowed hosts or ports, so a scan can only reach `127.0.0.1:8000` unless you change `MantisConfig` in code. This is deliberate while the safety model matures, and the main item for the next milestone.
+- **Header API-key auth only.** Identities authenticate with an `X-API-Key` header. Bearer tokens, JWT, cookies and OAuth flows are not supported yet.
+- **It needs some cooperation from the API.** Scope detection calls an identity endpoint (`/me`, `/users/me` or `/profile`) that exposes an ownership field such as `branch_id`. Write, BFLA and state-skip tests need a reset endpoint.
+- **Not validated against third-party targets yet.** The plan to test against [VAmPI](https://github.com/erev0s/VAmPI) and [OWASP crAPI](https://github.com/OWASP/crAPI) is documented in [`docs/validation/MK-009-results.md`](docs/validation/MK-009-results.md), but those runs have not been done. Treat detection quality outside the lab as unproven.
+- **Heuristics, not proof.** An identity with legitimately broad access (for example a manager of several branches) can look like a BOLA finding. Review every finding.
+- **It complements other tools.** See [`docs/COMPARISON.md`](docs/COMPARISON.md) for an honest comparison with Schemathesis, RESTler and Autorize.
 
-## Dashboard (optional)
+---
+
+## 🖥️ Dashboard (optional)
 
 A small Django app runs scans and browses findings from a browser. It is meant for local use.
 
@@ -161,11 +225,36 @@ python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:8001
 ```
 
-Open <http://127.0.0.1:8001>, add a target (tick **Authorized**), and start a scan. The
-bundled settings use a development `SECRET_KEY` and `DEBUG = True`. Do not expose the
-dashboard to a network.
+Open <http://127.0.0.1:8001>, log in, add a target (tick **Authorized**), and start a scan. The bundled settings use a development `SECRET_KEY` and `DEBUG = True`. Do not expose the dashboard to a network.
 
-## Development
+---
+
+## 📁 Project Structure
+
+```
+MANTIS/
+│
+├── src/mantis/
+│   ├── spec/          ← OpenAPI loading and normalized operation model
+│   ├── transport/     ← HTTP client, target policy, request budget, evidence log
+│   ├── analysis/      ← BOLA, BFLA and state-skip detectors
+│   ├── reporting/     ← Human, JSON and Markdown formatters
+│   ├── cli/           ← `mantis` commands
+│   └── core/          ← Configuration
+├── lab/               ← Vulnerable FastAPI + SQLite lab
+├── dashboard/         ← Optional Django dashboard
+├── examples/openapi/  ← Sample specs
+├── baselines/         ← Saved baselines for regression runs
+├── tests/             ← Unit and integration tests
+├── docs/              ← Milestones, validation plan, comparison, release notes
+├── CHANGELOG.md
+├── SECURITY.md
+└── README.md
+```
+
+---
+
+## 🛠️ Development
 
 ```bash
 pip install -e ".[dev,lab]"
@@ -176,23 +265,59 @@ ruff check . && ruff format --check .
 mypy
 ```
 
-The test suite needs the lab running. CI starts it automatically on Python 3.10 to 3.13.
-See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+The test suite needs the lab running. CI starts it automatically on Python 3.10 to 3.13. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## Responsible use
+---
 
-- Test only what you own or are explicitly authorized to test.
-- The bundled lab exists so you can practice and validate the tool legally.
-- Write tests are destructive by nature (they send DELETE). Run them only where a reset
-  exists and nobody depends on the data.
-- If MANTIS finds a flaw in someone else's system during an authorized test, report it
-  through their disclosure process.
-- To report a vulnerability in MANTIS itself, see [`SECURITY.md`](SECURITY.md).
+## ⚠️ Responsible use
 
-## Project status
+```
+Test only what you own or are explicitly authorized to test.
 
-Version `0.1.0` (alpha). Milestone history is in [`CHANGELOG.md`](CHANGELOG.md).
+  ✓ The bundled lab exists so you can practice and validate the tool legally.
+  ✓ Write tests are destructive by nature (they send DELETE).
+    Run them only where a reset exists and nobody depends on the data.
+  ✓ If MANTIS finds a flaw in someone else's system during an authorized test,
+    report it through their disclosure process.
+  ✓ To report a vulnerability in MANTIS itself, see SECURITY.md.
 
-## License
+The author is NOT responsible for any misuse of this software.
+```
 
-GNU General Public License v3.0 or later. See [`LICENSE`](LICENSE).
+---
+
+## 📅 Changelog
+
+### v0.1.0 — First public release (alpha)
+- BOLA, BFLA and state-skip detection with a multi-identity matrix
+- Fail-closed target policy, request budget and redacted evidence
+- Reports, baselines and regression runs
+- Vulnerable lab and optional dashboard
+- Python 3.10 – 3.13, ruff, mypy and GitHub Actions
+
+Full history from MK-001 to MK-010 in [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 👨‍💻 Author
+
+**Daniel Quintanilla Paniagua**
+Computer Systems & Network Engineering Student — UGB, El Salvador 🇸🇻
+
+<p align="center">
+  <a href="https://github.com/DanielQuintanillaPaniagua">
+    <img src="https://img.shields.io/badge/GitHub-DanielQuintanillaPaniagua-100000?style=for-the-badge&logo=github&logoColor=white"/>
+  </a>
+</p>
+
+---
+
+## 📄 License
+
+GNU General Public License v3.0 or later — open source, auditable, yours. See [`LICENSE`](LICENSE).
+
+---
+
+<p align="center">
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0a0a0a,50:2f6b1f,100:0a0a0a&height=120&section=footer"/>
+</p>
