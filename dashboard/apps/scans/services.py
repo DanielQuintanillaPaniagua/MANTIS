@@ -9,11 +9,11 @@ translate dataclasses to Django models.
 
 from __future__ import annotations
 
-import datetime
-
-from django.utils import timezone
-from django.conf import settings
 from pathlib import Path
+
+from django.conf import settings
+from django.utils import timezone
+
 from mantis.analysis.authorization import Identity, detect_bola, detect_bola_write
 from mantis.analysis.models import Finding
 from mantis.analysis.sequences import detect_bfla, detect_state_skip
@@ -98,9 +98,7 @@ def _execute_engine(scan: Scan, identity_a_key: str, identity_b_key: str) -> tup
         findings.extend(detect_bola(spec, client, config, identities).findings)
         findings.extend(detect_bola_write(spec, client, config, identities).findings)
         if options.get("sequences"):
-            findings.extend(
-                detect_bfla(spec, client, config, identity_a, [identity_b]).findings
-            )
+            findings.extend(detect_bfla(spec, client, config, identity_a, [identity_b]).findings)
             findings.extend(
                 detect_state_skip(
                     spec, client, config, [identity_b], reset_identity=identity_a

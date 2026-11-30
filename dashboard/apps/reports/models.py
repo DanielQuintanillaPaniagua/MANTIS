@@ -11,9 +11,7 @@ class ReportRecord(models.Model):
         ("markdown", "Markdown"),
     ]
 
-    scan = models.ForeignKey(
-        "scans.Scan", on_delete=models.CASCADE, related_name="reports"
-    )
+    scan = models.ForeignKey("scans.Scan", on_delete=models.CASCADE, related_name="reports")
     format = models.CharField(max_length=20, choices=FORMAT_CHOICES)
     file_path = models.CharField(max_length=500)
     created_at = models.DateTimeField(auto_now_add=True)

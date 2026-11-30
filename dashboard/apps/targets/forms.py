@@ -13,5 +13,7 @@ class TargetForm(forms.ModelForm):
             "name": forms.TextInput(attrs={"placeholder": "Local Lab"}),
             "base_url": forms.TextInput(attrs={"placeholder": "http://127.0.0.1:8000"}),
             "spec_path": forms.TextInput(attrs={"placeholder": "examples/openapi/mantis-lab.json"}),
-            "notes": forms.Textarea(attrs={"rows": 3, "placeholder": "Authorized for testing on 2026-11-01"}),
+            "notes": forms.Textarea(
+                attrs={"rows": 3, "placeholder": "Authorized for testing on 2026-11-01"}
+            ),
         }

@@ -38,7 +38,7 @@ def scan_new(request):
             # 2. Recuperamos las API keys del formulario
             identity_a_key = form.cleaned_data["identity_a_key"]
             identity_b_key = form.cleaned_data["identity_b_key"]
-            
+
             # 3. Ejecutamos el motor
             run_scan(scan=scan, identity_a_key=identity_a_key, identity_b_key=identity_b_key)
 
@@ -81,9 +81,9 @@ def finding_list(request):
         findings = findings.filter(severity=severity_filter)
     if query:
         findings = findings.filter(
-            Q(summary__icontains=query) | 
-            Q(operation_path__icontains=query) |
-            Q(finding_id__icontains=query)
+            Q(summary__icontains=query)
+            | Q(operation_path__icontains=query)
+            | Q(finding_id__icontains=query)
         )
 
     return render(

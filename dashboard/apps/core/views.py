@@ -1,13 +1,13 @@
 """Views for the core app (home page)."""
 
+from django.contrib.auth.decorators import login_required
 from django.db.models import Count
 from django.shortcuts import render
 
 from apps.scans.models import FindingRecord, Scan
-from django.contrib.auth.decorators import login_required
+
+
 @login_required
-
-
 def home(request):
     """Dashboard home with stats."""
     total_scans = Scan.objects.count()
@@ -15,15 +15,9 @@ def home(request):
     failed = Scan.objects.filter(status="failed").count()
     total_findings = FindingRecord.objects.count()
 
-    by_type = (
-        FindingRecord.objects.values("type")
-        .annotate(count=Count("id"))
-        .order_by("-count")
-    )
+    by_type = FindingRecord.objects.values("type").annotate(count=Count("id")).order_by("-count")
     by_severity = (
-        FindingRecord.objects.values("severity")
-        .annotate(count=Count("id"))
-        .order_by("-count")
+        FindingRecord.objects.values("severity").annotate(count=Count("id")).order_by("-count")
     )
 
     recent_scans = Scan.objects.all()[:5]

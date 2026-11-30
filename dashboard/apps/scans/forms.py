@@ -1,7 +1,9 @@
-""""Forms for the scans app."""
+""" "Forms for the scans app."""
 
 from django import forms
+
 from apps.targets.models import TargetRecord
+
 from .models import Scan
 
 
@@ -13,11 +15,11 @@ class ScanForm(forms.ModelForm):
         label="Authorized Target",
         empty_label="-- Select an authorized target --",
     )
-    
+
     identity_a_key = forms.CharField(widget=forms.PasswordInput, label="Identity A API key")
     identity_b_key = forms.CharField(widget=forms.PasswordInput, label="Identity B API key")
     sequences = forms.BooleanField(required=False, label="Run sequences (BFLA + state skip)")
-    
+
     # Configuración avanzada (oculta por defecto o simple)
     reset_endpoint = forms.CharField(required=False, initial="/lab/reset", label="Reset Endpoint")
 
@@ -38,21 +40,21 @@ class ScanForm(forms.ModelForm):
     def save(self, commit=True):
         instance = super().save(commit=False)
         target = self.cleaned_data["target"]
-        
+
         # Mapear datos del Target al Scan
         instance.spec_path = target.spec_path
         instance.spec_title = target.name
         instance.base_url = target.base_url
-        
+
         # Opciones
         instance.options_json = {
             "sequences": self.cleaned_data.get("sequences", False),
             "reset_endpoint": self.cleaned_data.get("reset_endpoint") or None,
-            "privileged_operations": ["approve"], # Podríamos añadirlo al form
+            "privileged_operations": ["approve"],  # Podríamos añadirlo al form
             "allowed_transitions": ["status:draft->submitted", "status:submitted->approved"],
-            "max_requests": 200
+            "max_requests": 200,
         }
-        
+
         if commit:
             instance.save()
         return instance
