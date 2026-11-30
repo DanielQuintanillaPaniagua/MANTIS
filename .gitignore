@@ -228,3 +228,7 @@ dashboard/db.sqlite3
 dashboard/staticfiles/
 dashboard/**/__pycache__/
 dashboard/**/*.pyc
+# Packaging
+dist/
+build/
+*.egg-info/

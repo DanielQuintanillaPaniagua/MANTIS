@@ -1,0 +1,57 @@
+name: Release
+
+# Runs when you push a tag such as v0.1.0. It builds the package and creates a
+# GitHub Release with the wheel and sdist attached. The release text is read
+# from docs/releases/<tag>.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check dist/*
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ ! -f "$notes" ]; then
+            echo "Missing $notes"; exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "MANTIS $GITHUB_REF_NAME" \
+            --notes-file "$notes" \
+            --prerelease
+
+  # Optional: publish to PyPI with Trusted Publishing (no API token needed).
+  # 1. Create the project on pypi.org and add this repository as a trusted publisher
+  #    (workflow: release.yml, environment: pypi).
+  # 2. Remove the leading '#' from the lines below.
+  #
+  # publish-pypi:
+  #   needs: release
+  #   runs-on: ubuntu-latest
+  #   environment: pypi
+  #   permissions:
+  #     id-token: write
+  #   steps:
+  #     - uses: actions/checkout@v6
+  #     - uses: actions/setup-python@v6
+  #       with:
+  #         python-version: "3.12"
+  #     - run: python -m pip install build && python -m build
+  #     - uses: pypa/gh-action-pypi-publish@release/v1
