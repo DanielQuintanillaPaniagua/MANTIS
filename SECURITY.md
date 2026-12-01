@@ -43,7 +43,8 @@ Examples of issues we want to hear about:
 
 - **Target policy bypass.** A way to make MANTIS send requests to a host, port or scheme the
   policy should reject (SSRF-style behavior), including through redirects, IPv6 forms or
-  crafted OpenAPI `servers` entries.
+  crafted OpenAPI `servers` entries. This includes any way to reach a destination that was not
+  named with `--allow-host HOST:PORT`, or to send requests without `--i-am-authorized`.
 - **Credential exposure.** API keys or tokens appearing in logs, baselines, reports,
   dashboard pages or error messages.
 - **Unsafe parsing.** Crafted OpenAPI files that cause code execution, file reads outside the
@@ -52,6 +53,9 @@ Examples of issues we want to hear about:
   that bypasses the **Authorized** target check.
 - **Destructive behavior.** Write tests running without a verified reset, or ignoring the
   request budget.
+
+Known limitation, not a vulnerability: the target policy compares host *names* and does not
+resolve DNS. Only authorize names whose DNS you control or trust.
 
 Not in scope: findings MANTIS reports about the bundled lab (it is vulnerable on purpose), and
 the development settings of the dashboard (`DEBUG = True`, development `SECRET_KEY`), which

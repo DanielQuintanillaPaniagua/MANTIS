@@ -7,6 +7,42 @@ All notable changes to MANTIS are documented here. The format is based on
 Each project milestone is named `MK-NNN`. Dates are shown where they were recorded in the
 milestone documents under `docs/mk-series/`.
 
+## [0.2.0] - External targets and Bearer authentication
+
+### Added
+- `--allow-host HOST:PORT` (repeatable) to scan a host or port other than the local lab. It
+  requires `--i-am-authorized`; without it nothing is sent. The same pair of options exists
+  on `mantis regression run`.
+- `--auth-type bearer` sends `Authorization: Bearer <token>`. `--api-key-header NAME` sets the
+  header for the default `api-key` type.
+- Warnings on stderr for plain `http` outside the local machine, and a notice listing the
+  authorized targets.
+- `mantis.core.targets`: strict `HOST:PORT` parsing shared by the config and the CLI.
+- Tests: target parsing, policy, identity authentication, and end-to-end scans against a
+  fake API on a random local port (blocked by default, Bearer header sent, tokens redacted
+  in the evidence log and absent from baselines).
+
+### Changed
+- The target policy matches exact `(host, port)` pairs for authorized targets. Allowing
+  `staging.example.com:443` does not open any other port, subdomain or local address.
+- Baselines record `auth_type` and `api_key_header` (not secret). They never record allowed
+  hosts or tokens, so `mantis regression run` needs `--allow-host` and `--i-am-authorized`
+  again. Baselines created with 0.1.0 keep working (they default to `api-key`).
+
+### Security
+- Rejected on purpose: wildcards, CIDR ranges, URLs, missing ports, and link-local,
+  multicast and unspecified addresses (this includes the cloud metadata address
+  `169.254.169.254`).
+- Credentials and header names containing line breaks or invalid characters are rejected
+  (header injection).
+- The dashboard is unchanged: it stays local-only and cannot scan other hosts.
+- The policy compares host names and does not resolve DNS.
+
+### Known issues
+- MANTIS does not log in or refresh tokens: provide one static credential per identity.
+- Still not validated against VAmPI and OWASP crAPI.
+- `mantis scan` returns exit code `1` both for findings and for a network error.
+
 ## [0.1.0] - First public release (MK-010)
 
 ### Added
@@ -47,7 +83,7 @@ milestone documents under `docs/mk-series/`.
 - BOLA finding details now include the ownership mismatch.
 - Removed UTF-8 BOMs from source files and fixed all lint and type errors.
 
-### Known issues
+### Known issues (as of 0.1.0; the first two are resolved in 0.2.0)
 - The CLI cannot change the allowed target hosts or ports (default `127.0.0.1:8000`).
 - Authentication is limited to the `X-API-Key` header.
 - External validation against VAmPI and OWASP crAPI has not been run yet.

@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Spec-OpenAPI%203.0%20%7C%203.1-6BA539?style=for-the-badge&logo=openapiinitiative&logoColor=white"/>
   <img src="https://img.shields.io/badge/Type-API%20Security-2f6b1f?style=for-the-badge"/>
   <img src="https://img.shields.io/badge/License-GPL--v3-blue?style=for-the-badge"/>
-  <img src="https://img.shields.io/badge/Version-v0.1.0%20alpha-9be564?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/Version-v0.2.0%20alpha-9be564?style=for-the-badge"/>
 </p>
 
 <p align="center">
@@ -66,6 +66,8 @@ The detection rules are generic: MANTIS does not know in advance which operation
 ✓ BFLA and state-skip detection with --sequences
 ✓ Honest result states: CONFIRMED · NOT_FOUND · OMITTED · INCONCLUSIVE
 ✓ Fail-closed target policy: allow-list checked before every request
+✓ Your own staging API: --allow-host HOST:PORT + --i-am-authorized (no wildcards)
+✓ API key header or Bearer token authentication
 ✓ Request budget, no redirects, redacted evidence log
 ✓ JSON and Markdown reports (--format)
 ✓ Baselines and regression runs: still_present · corrected · new
@@ -176,6 +178,43 @@ Because `1` means "findings", `mantis scan` can gate a CI pipeline directly.
 
 ---
 
+## 🌐 Scanning your own API (staging or another host)
+
+By default MANTIS only talks to the local lab. To scan an API you own (or have written permission to test) on another host or port, say so explicitly:
+
+```bash
+# Tokens come from the environment, so they do not end up in your shell history.
+export MANTIS_KEY_ADMIN="<admin token>"          # PowerShell: $env:MANTIS_KEY_ADMIN = "<admin token>"
+export MANTIS_KEY_EMPLOYEE="<employee token>"
+
+mantis scan openapi.json \
+  --identity admin --identity employee \
+  --base-url https://staging.example.com \
+  --auth-type bearer \
+  --allow-host staging.example.com:443 \
+  --i-am-authorized \
+  --max-requests 100
+```
+
+| Option | What it does |
+|---|---|
+| `--allow-host HOST:PORT` | Allows this exact host and port, and nothing else. Repeatable. The port is mandatory (`https` is usually `:443`). |
+| `--i-am-authorized` | Required with `--allow-host`. It confirms you own the target or have explicit written permission. Without it nothing is sent. |
+| `--auth-type bearer` | Sends `Authorization: Bearer <token>`. The default `api-key` sends the key in `X-API-Key`. |
+| `--api-key-header NAME` | Header name for `--auth-type api-key` when the API does not use `X-API-Key`. |
+
+What MANTIS refuses on purpose:
+- Wildcards (`*.example.com`), CIDR ranges, URLs and paths: only exact `HOST:PORT`.
+- Link-local, multicast and unspecified addresses, which includes the cloud metadata address `169.254.169.254`.
+- Remembering the permission: baselines never store allowed hosts or tokens, so `mantis regression run` needs `--allow-host` and `--i-am-authorized` again.
+- Following redirects, so a server cannot send MANTIS to another destination.
+
+MANTIS warns you on stderr when the target uses plain `http` outside your own machine, because credentials would travel unencrypted.
+
+Tokens must already exist: MANTIS does not log in for you yet. Get one token per identity (for example by calling the API's login endpoint yourself) and pass them as shown above.
+
+---
+
 ## 🔐 How MANTIS keeps its scans safe
 
 MANTIS is a security tool, so the tool itself is built to fail closed.
@@ -192,7 +231,7 @@ MANTIS is a security tool, so the tool itself is built to fail closed.
   Redacted evidence      ← API keys masked, response bodies never logged
 ```
 
-- **Target policy.** The default allows only `127.0.0.1`, `localhost` and `::1` on port `8000`. Anything else is rejected before a packet is sent. Redirects are never followed.
+- **Target policy.** The default allows only `127.0.0.1`, `localhost` and `::1` on port `8000`. Anything else is rejected before a packet is sent, unless you authorize that exact `HOST:PORT` (see above). Redirects are never followed. The policy compares the host *name*; it does not resolve DNS, so use targets whose DNS you trust.
 - **Request budget.** Defaults are 20 requests per scan and 20 per minute. Raise the first with `--max-requests`.
 - **Writes need a way back.** PUT, PATCH and DELETE are only tried when you provide `--reset-endpoint`. After each successful write, MANTIS resets the target and verifies the state was restored. If it cannot, the scan aborts as `INCONCLUSIVE`.
 - **Honest results.** Each detector reports `CONFIRMED`, `NOT_FOUND`, `OMITTED` or `INCONCLUSIVE`, so "no findings" is never confused with "not tested".
@@ -204,8 +243,8 @@ MANTIS is a security tool, so the tool itself is built to fail closed.
 
 Please read these before relying on MANTIS:
 
-- **Local targets only (for now).** The CLI has no option to change the allowed hosts or ports, so a scan can only reach `127.0.0.1:8000` unless you change `MantisConfig` in code. This is deliberate while the safety model matures, and the main item for the next milestone.
-- **Header API-key auth only.** Identities authenticate with an `X-API-Key` header. Bearer tokens, JWT, cookies and OAuth flows are not supported yet.
+- **Other hosts need explicit authorization.** Use `--allow-host HOST:PORT` with `--i-am-authorized`. The dashboard stays local-only on purpose and cannot scan other hosts.
+- **Static credentials only.** Identities authenticate with an API-key header or a Bearer token that you provide. MANTIS does not log in, refresh tokens, or handle cookies or OAuth flows yet.
 - **It needs some cooperation from the API.** Scope detection calls an identity endpoint (`/me`, `/users/me` or `/profile`) that exposes an ownership field such as `branch_id`. Write, BFLA and state-skip tests need a reset endpoint.
 - **Not validated against third-party targets yet.** The plan to test against [VAmPI](https://github.com/erev0s/VAmPI) and [OWASP crAPI](https://github.com/OWASP/crAPI) is documented in [`docs/validation/MK-009-results.md`](docs/validation/MK-009-results.md), but those runs have not been done. Treat detection quality outside the lab as unproven.
 - **Heuristics, not proof.** An identity with legitimately broad access (for example a manager of several branches) can look like a BOLA finding. Review every finding.
@@ -287,6 +326,11 @@ The author is NOT responsible for any misuse of this software.
 ---
 
 ## 📅 Changelog
+
+### v0.2.0 — External targets and Bearer authentication (alpha)
+- `--allow-host HOST:PORT` with `--i-am-authorized` to scan your own staging API
+- `--auth-type bearer` and `--api-key-header`
+- Target policy now matches exact host and port pairs
 
 ### v0.1.0 — First public release (alpha)
 - BOLA, BFLA and state-skip detection with a multi-identity matrix

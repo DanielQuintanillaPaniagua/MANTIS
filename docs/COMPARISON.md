@@ -18,7 +18,7 @@ the text says so.
 | Several identities | Core design | Not described in the docs I read (see below) | Optional checker uses an "attacker" user | Yes, several low-privilege users |
 | Needs a human driving the app | No | No | No | Yes (you browse) |
 | License | GPL-3.0-or-later | MIT | MIT | Not confirmed (check the repository) |
-| Maturity | Alpha, 0.1.0, validated only on its own lab | Widely used, actively released | Research origin at Microsoft, still under development | Widely used in manual pentests |
+| Maturity | Alpha, 0.2.0, validated only on its own lab and a local fake API | Widely used, actively released | Research origin at Microsoft, still under development | Widely used in manual pentests |
 
 ## Schemathesis
 
@@ -72,7 +72,7 @@ configuration*. It supports several low-privilege users.
 
 **Stronger than MANTIS:** it works on any web app or API you can proxy, with no spec needed,
 and it follows real sessions, cookies and tokens. A human who understands the app steers
-it. MANTIS today only supports an `X-API-Key` header.
+it. MANTIS supports an API-key header or a static Bearer token. It cannot log in, refresh tokens or follow cookie sessions.
 
 **Where MANTIS differs:** MANTIS runs unattended from a spec, so it fits in CI and can be
 re-run as a regression check (`mantis regression run`). The trade-off is that MANTIS only
@@ -90,6 +90,6 @@ tests what the spec describes, while Autorize tests what you actually click.
 ## Honest limits of MANTIS
 
 - Only validated against its own lab. Not yet run against VAmPI or OWASP crAPI.
-- Only local targets (`127.0.0.1:8000`) for now, and only `X-API-Key` authentication.
+- Targets other than the local lab need `--allow-host` and `--i-am-authorized`. Authentication is a static API-key header or Bearer token.
 - Detection relies on the API exposing who the caller is (`/me`) and on a reset endpoint.
 - Heuristics can flag legitimate broad access. Review every finding.
