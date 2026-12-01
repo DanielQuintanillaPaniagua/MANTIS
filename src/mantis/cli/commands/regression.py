@@ -25,9 +25,20 @@ from pathlib import Path
 
 import httpx
 
-from mantis.analysis.authorization import Identity, detect_bola, detect_bola_write
+from mantis.analysis.authorization import (
+    DEFAULT_API_KEY_HEADER,
+    Identity,
+    detect_bola,
+    detect_bola_write,
+)
 from mantis.analysis.sequences import detect_bfla, detect_state_skip
 from mantis.cli.commands.ping import DEFAULT_LOG_PATH
+from mantis.cli.target_options import (
+    add_target_arguments,
+    announce_targets,
+    redacted_headers_for,
+    resolve_allowed_targets,
+)
 from mantis.core.config import MantisConfig
 from mantis.spec.errors import SpecError
 from mantis.spec.loader import load_spec
@@ -78,10 +89,16 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Do not write evidence to disk.",
     )
+    add_target_arguments(run_parser)
     run_parser.set_defaults(func=run)
 
 
-def _parse_identities(pairs: list[str], base_url: str) -> list[Identity]:
+def _parse_identities(
+    pairs: list[str],
+    base_url: str,
+    auth_type: str = "api-key",
+    header_name: str = DEFAULT_API_KEY_HEADER,
+) -> list[Identity]:
     result: list[Identity] = []
     for pair in pairs:
         if ":" not in pair:
@@ -91,7 +108,15 @@ def _parse_identities(pairs: list[str], base_url: str) -> list[Identity]:
         key = key.strip()
         if not name or not key:
             raise ValueError(f"Invalid identity (empty name or key): {pair!r}")
-        result.append(Identity(name=name, api_key=key, base_url=base_url))
+        result.append(
+            Identity(
+                name=name,
+                api_key=key,
+                base_url=base_url,
+                auth_type=auth_type,
+                header_name=header_name,
+            )
+        )
     return result
 
 
@@ -105,8 +130,14 @@ def run(args: argparse.Namespace) -> int:
     if baseline is None:
         return 4
 
+    options = baseline["options"]
     try:
-        identities = _parse_identities(args.identity, baseline["options"]["base_url"])
+        identities = _parse_identities(
+            args.identity,
+            options["base_url"],
+            options.get("auth_type", "api-key"),
+            options.get("api_key_header", DEFAULT_API_KEY_HEADER),
+        )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -116,10 +147,18 @@ def run(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        config = _config_from_baseline(baseline)
+        allowed_targets = resolve_allowed_targets(args.allow_host, args.i_am_authorized)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        config = _config_from_baseline(baseline, allowed_targets)
     except ValueError as exc:
         print(f"error: invalid baseline options: {exc}", file=sys.stderr)
         return 4
+
+    announce_targets(options["base_url"], config.allowed_targets)
 
     try:
         data = load_spec(baseline["spec"], config=config)
@@ -137,7 +176,6 @@ def run(args: argparse.Namespace) -> int:
             return 4
 
     all_findings: list = []
-    options = baseline["options"]
 
     try:
         with MantisClient(config, log_writer=log_writer) as client:
@@ -157,6 +195,11 @@ def run(args: argparse.Namespace) -> int:
         return 5
     except TargetNotAllowed as exc:
         print(f"error: target not allowed: {exc}", file=sys.stderr)
+        print(
+            "hint: the baseline does not save allowed hosts. Pass --allow-host HOST:PORT "
+            "and --i-am-authorized again.",
+            file=sys.stderr,
+        )
         return 4
     except RateLimitExceeded as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -222,9 +265,17 @@ def _load_baseline(path: Path) -> dict | None:
     return data
 
 
-def _config_from_baseline(baseline: dict) -> MantisConfig:
+def _config_from_baseline(baseline: dict, allowed_targets: tuple[str, ...] = ()) -> MantisConfig:
     options = baseline["options"]
-    kwargs = {}
+    kwargs: dict = {}
+    if allowed_targets:
+        kwargs["allowed_targets"] = allowed_targets
+    api_key_header = options.get("api_key_header", DEFAULT_API_KEY_HEADER)
+    if (
+        options.get("auth_type", "api-key") == "api-key"
+        and api_key_header != DEFAULT_API_KEY_HEADER
+    ):
+        kwargs["redacted_headers"] = redacted_headers_for(api_key_header)
     if options.get("max_requests") is not None:
         kwargs["max_requests"] = options["max_requests"]
         kwargs["requests_per_minute"] = max(20, options["max_requests"])

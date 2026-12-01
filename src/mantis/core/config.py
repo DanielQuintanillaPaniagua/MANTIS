@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from mantis.core.targets import parse_target
+
 
 @dataclass(frozen=True)
 class MantisConfig:
@@ -28,7 +30,11 @@ class MantisConfig:
     allowed_schemes: tuple[str, ...] = ("http", "https")
     allowed_hosts: tuple[str, ...] = ("127.0.0.1", "localhost", "::1")
     allowed_ports: tuple[int, ...] = (8000,)
-    max_spec_size_bytes: int = 10_000_000  # <--- ASEGÚRATE DE QUE ESTA LÍNEA EXISTE
+    # Extra destinations the user explicitly authorized, as exact "HOST:PORT"
+    # strings. Each pair is allowed on its own: allowing "staging.example.com:443"
+    # does not open any other port or host.
+    allowed_targets: tuple[str, ...] = ()
+    max_spec_size_bytes: int = 10_000_000
 
     ownership_fields: tuple[str, ...] = (
         "branch_id",
@@ -53,6 +59,9 @@ class MantisConfig:
 
     def __post_init__(self) -> None:
         import math
+
+        for target in self.allowed_targets:
+            parse_target(target)  # raises ValueError on anything that is not HOST:PORT
 
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be a finite number greater than zero")

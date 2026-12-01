@@ -22,9 +22,22 @@ from pathlib import Path
 
 import httpx
 
-from mantis.analysis.authorization import Identity, detect_bola, detect_bola_write
+from mantis.analysis.authorization import (
+    DEFAULT_API_KEY_HEADER,
+    Identity,
+    detect_bola,
+    detect_bola_write,
+)
 from mantis.analysis.sequences import detect_bfla, detect_state_skip
 from mantis.cli.commands.ping import DEFAULT_LOG_PATH
+from mantis.cli.target_options import (
+    TARGET_HINT,
+    add_auth_arguments,
+    add_target_arguments,
+    announce_targets,
+    redacted_headers_for,
+    resolve_allowed_targets,
+)
 from mantis.core.config import MantisConfig
 from mantis.reporting.formatters import (
     format_findings_json,
@@ -127,10 +140,17 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         default=[],
         help="Endpoint to fetch identity info (default: /me, /users/me).",
     )
+    add_auth_arguments(parser)
+    add_target_arguments(parser)
     parser.set_defaults(func=run)
 
 
-def _parse_identities(pairs: list[str], base_url: str) -> list[Identity]:
+def _parse_identities(
+    pairs: list[str],
+    base_url: str,
+    auth_type: str = "api-key",
+    header_name: str = DEFAULT_API_KEY_HEADER,
+) -> list[Identity]:
     result: list[Identity] = []
     for pair in pairs:
         if ":" in pair:
@@ -151,12 +171,25 @@ def _parse_identities(pairs: list[str], base_url: str) -> list[Identity]:
 
         if not name or not key:
             raise ValueError(f"Invalid identity: {pair!r}")
-        result.append(Identity(name=name, api_key=key, base_url=base_url))
+        result.append(
+            Identity(
+                name=name,
+                api_key=key,
+                base_url=base_url,
+                auth_type=auth_type,
+                header_name=header_name,
+            )
+        )
     return result
 
 
 def _build_config(args: argparse.Namespace) -> MantisConfig:
-    kwargs = {}
+    kwargs: dict = {}
+    allowed_targets = resolve_allowed_targets(args.allow_host, args.i_am_authorized)
+    if allowed_targets:
+        kwargs["allowed_targets"] = allowed_targets
+    if args.auth_type == "api-key" and args.api_key_header != DEFAULT_API_KEY_HEADER:
+        kwargs["redacted_headers"] = redacted_headers_for(args.api_key_header)
     if args.max_requests is not None:
         kwargs["max_requests"] = args.max_requests
         kwargs["requests_per_minute"] = max(20, args.max_requests)
@@ -174,7 +207,9 @@ def _build_config(args: argparse.Namespace) -> MantisConfig:
 def run(args: argparse.Namespace) -> int:
     """Execute `mantis scan`."""
     try:
-        identities = _parse_identities(args.identity, args.base_url)
+        identities = _parse_identities(
+            args.identity, args.base_url, args.auth_type, args.api_key_header
+        )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -192,6 +227,8 @@ def run(args: argparse.Namespace) -> int:
     if len(identities) > config.max_identities:
         print(f"error: too many identities (max: {config.max_identities})", file=sys.stderr)
         return 2
+
+    announce_targets(args.base_url, config.allowed_targets)
 
     try:
         data = load_spec(args.path, config=config)
@@ -237,6 +274,7 @@ def run(args: argparse.Namespace) -> int:
         return 5
     except TargetNotAllowed as exc:
         print(f"error: target not allowed: {exc}", file=sys.stderr)
+        print(TARGET_HINT, file=sys.stderr)
         return 4
     except RateLimitExceeded as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -293,6 +331,10 @@ def _save_baseline(
             "base_url": args.base_url,
             "reset_endpoint": args.reset_endpoint,
             "identity_endpoints": list(args.identity_endpoint),
+            # Not secret. Allowed hosts are deliberately NOT saved: every run has to
+            # authorize its targets again with --allow-host and --i-am-authorized.
+            "auth_type": args.auth_type,
+            "api_key_header": args.api_key_header,
         },
         "identities": [{"name": i.name} for i in identities],
         "expected_findings": [{"id": f.id, "type": f.type.value} for f in findings],

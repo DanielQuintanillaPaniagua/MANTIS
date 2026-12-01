@@ -15,6 +15,7 @@ This module does NOT know V1 exists. It follows the generic rule:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,16 +37,39 @@ MAX_LISTED_RESOURCES = 20
 FALLBACK_ID_RANGE = range(1, 11)
 
 
+AUTH_TYPES = ("api-key", "bearer")
+DEFAULT_API_KEY_HEADER = "X-API-Key"
+_HEADER_NAME_RE = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+
+
 @dataclass(frozen=True)
 class Identity:
-    """A named identity with an API key."""
+    """A named identity and the credential it authenticates with.
+
+    ``auth_type`` is ``"api-key"`` (the key goes in ``header_name``, default
+    ``X-API-Key``) or ``"bearer"`` (``Authorization: Bearer <token>``). The
+    field is still called ``api_key`` for backward compatibility; for bearer
+    identities it holds the token.
+    """
 
     name: str
     api_key: str
     base_url: str
+    auth_type: str = "api-key"
+    header_name: str = DEFAULT_API_KEY_HEADER
+
+    def __post_init__(self) -> None:
+        if self.auth_type not in AUTH_TYPES:
+            raise ValueError(f"auth_type must be one of {AUTH_TYPES}, got {self.auth_type!r}")
+        if not _HEADER_NAME_RE.match(self.header_name):
+            raise ValueError(f"invalid header name: {self.header_name!r}")
+        if "\r" in self.api_key or "\n" in self.api_key:
+            raise ValueError("credentials must not contain line breaks")
 
     def headers(self) -> dict[str, str]:
-        return {"X-API-Key": self.api_key}
+        if self.auth_type == "bearer":
+            return {"Authorization": f"Bearer {self.api_key}"}
+        return {self.header_name: self.api_key}
 
 
 def _assess_severity(method: HttpMethod, leaked_data: dict | None = None) -> Severity:

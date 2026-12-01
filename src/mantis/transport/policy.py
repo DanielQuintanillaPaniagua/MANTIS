@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from mantis.core.config import MantisConfig
+from mantis.core.targets import parse_target
 
 
 class TargetNotAllowed(Exception):
@@ -35,6 +36,9 @@ class TargetPolicy:
     allowed_schemes: tuple[str, ...]
     allowed_hosts: tuple[str, ...]
     allowed_ports: tuple[int, ...]
+    # Explicitly authorized (host, port) pairs. They are matched as pairs and
+    # never widen allowed_hosts or allowed_ports.
+    allowed_targets: tuple[tuple[str, int], ...] = ()
 
     @classmethod
     def from_config(cls, config: MantisConfig) -> TargetPolicy:
@@ -42,6 +46,7 @@ class TargetPolicy:
             allowed_schemes=config.allowed_schemes,
             allowed_hosts=config.allowed_hosts,
             allowed_ports=config.allowed_ports,
+            allowed_targets=tuple(parse_target(t) for t in config.allowed_targets),
         )
 
     def check(self, url: str) -> None:
@@ -55,11 +60,23 @@ class TargetPolicy:
             )
 
         host = (parts.hostname or "").lower()
-        if not host or host not in self.allowed_hosts:
-            raise TargetNotAllowed(f"Host '{host}' is not allowed. Allowed: {self.allowed_hosts}")
+        explicit_hosts = {h for h, _ in self.allowed_targets}
+        if not host or (host not in self.allowed_hosts and host not in explicit_hosts):
+            raise TargetNotAllowed(
+                f"Host '{host}' is not allowed. Allowed: "
+                f"{self.allowed_hosts + tuple(sorted(explicit_hosts))}"
+            )
 
         port = parts.port
         if port is None:
             port = 443 if scheme == "https" else 80
-        if port not in self.allowed_ports:
-            raise TargetNotAllowed(f"Port {port} is not allowed. Allowed: {self.allowed_ports}")
+
+        if host in self.allowed_hosts and port in self.allowed_ports:
+            return
+        if (host, port) in self.allowed_targets:
+            return
+        raise TargetNotAllowed(
+            f"Port {port} is not allowed for host '{host}'. "
+            f"Allowed ports: {self.allowed_ports}, explicit targets: "
+            f"{[f'{h}:{p}' for h, p in self.allowed_targets]}"
+        )
