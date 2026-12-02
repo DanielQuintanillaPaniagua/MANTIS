@@ -28,6 +28,7 @@ from mantis.analysis.authorization import (
     detect_bola,
     detect_bola_write,
 )
+from mantis.analysis.result import ScanResult
 from mantis.analysis.sequences import detect_bfla, detect_state_skip
 from mantis.cli.commands.ping import DEFAULT_LOG_PATH
 from mantis.cli.target_options import (
@@ -140,6 +141,24 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         default=[],
         help="Endpoint to fetch identity info (default: /me, /users/me).",
     )
+    parser.add_argument(
+        "--ownership-field",
+        action="append",
+        default=[],
+        metavar="RESOURCE_FIELD[=IDENTITY_FIELD]",
+        help=(
+            "Field that names the owner of a resource. Use FIELD when the identity endpoint "
+            "returns the same name, or RESOURCE_FIELD=IDENTITY_FIELD when it differs "
+            "(for example user=username). Repeatable. Replaces the built-in list "
+            "(branch_id, tenant_id, organization_id, owner_id, user_id)."
+        ),
+    )
+    parser.add_argument(
+        "--resource-id-field",
+        default=None,
+        metavar="NAME",
+        help="Field that holds each item's identifier in list responses (default: id).",
+    )
     add_auth_arguments(parser)
     add_target_arguments(parser)
     parser.set_defaults(func=run)
@@ -201,6 +220,10 @@ def _build_config(args: argparse.Namespace) -> MantisConfig:
         kwargs["reset_endpoint"] = args.reset_endpoint
     if args.identity_endpoint:
         kwargs["identity_endpoints"] = tuple(args.identity_endpoint)
+    if args.ownership_field:
+        kwargs["ownership_fields"] = tuple(args.ownership_field)
+    if args.resource_id_field:
+        kwargs["resource_id_field"] = args.resource_id_field
     return MantisConfig(**kwargs)
 
 
@@ -247,27 +270,28 @@ def run(args: argparse.Namespace) -> int:
 
     all_findings: list = []
     assessment_states: dict[str, str] = {}
+    assessment_reasons: dict[str, str] = {}
 
     try:
         with MantisClient(config, log_writer=log_writer) as client:
             res_bola = detect_bola(spec, client, config, identities)
-            assessment_states["BOLA_GET"] = res_bola.state.value
+            _record(assessment_states, assessment_reasons, "BOLA_GET", res_bola)
             all_findings.extend(res_bola.findings)
 
             res_bola_write = detect_bola_write(spec, client, config, identities)
-            assessment_states["BOLA_WRITE"] = res_bola_write.state.value
+            _record(assessment_states, assessment_reasons, "BOLA_WRITE", res_bola_write)
             all_findings.extend(res_bola_write.findings)
 
             if args.sequences:
                 if len(identities) >= 2:
                     res_bfla = detect_bfla(spec, client, config, identities[0], identities[1:])
-                    assessment_states["BFLA"] = res_bfla.state.value
+                    _record(assessment_states, assessment_reasons, "BFLA", res_bfla)
                     all_findings.extend(res_bfla.findings)
 
                 res_skip = detect_state_skip(
                     spec, client, config, identities[1:], reset_identity=identities[0]
                 )
-                assessment_states["STATE_SKIP"] = res_skip.state.value
+                _record(assessment_states, assessment_reasons, "STATE_SKIP", res_skip)
                 all_findings.extend(res_skip.findings)
     except EvidenceWriteError as exc:
         print(f"error: request executed but evidence not saved: {exc}", file=sys.stderr)
@@ -306,7 +330,7 @@ def run(args: argparse.Namespace) -> int:
     elif output_format == "markdown":
         print(format_findings_markdown(findings, spec_title=spec.title))
     else:
-        _print_human(findings, identities, args.sequences, assessment_states)
+        _print_human(findings, identities, args.sequences, assessment_states, assessment_reasons)
 
     return 1 if findings else 0
 
@@ -335,6 +359,8 @@ def _save_baseline(
             # authorize its targets again with --allow-host and --i-am-authorized.
             "auth_type": args.auth_type,
             "api_key_header": args.api_key_header,
+            "ownership_fields": list(args.ownership_field),
+            "resource_id_field": args.resource_id_field,
         },
         "identities": [{"name": i.name} for i in identities],
         "expected_findings": [{"id": f.id, "type": f.type.value} for f in findings],
@@ -347,8 +373,20 @@ def _save_baseline(
     print(f"Baseline saved to {path}", file=sys.stderr)
 
 
+def _record(
+    states: dict[str, str], reasons: dict[str, str], check: str, result: ScanResult
+) -> None:
+    states[check] = result.state.value
+    if result.reason:
+        reasons[check] = result.reason
+
+
 def _print_human(
-    findings, identities: list[Identity], sequences: bool, states: dict[str, str] | None = None
+    findings,
+    identities: list[Identity],
+    sequences: bool,
+    states: dict[str, str] | None = None,
+    reasons: dict[str, str] | None = None,
 ) -> None:
     print("MANTIS :: SCAN")
     print()
@@ -364,6 +402,8 @@ def _print_human(
         print("Assessment States:")
         for check, state in states.items():
             print(f"  - {check:12s}: {state}")
+            if reasons and check in reasons and state != "CONFIRMED":
+                print(f"      reason: {reasons[check]}")
         print()
 
     print(f"Findings: {len(findings)}")

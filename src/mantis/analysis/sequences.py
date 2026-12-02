@@ -20,7 +20,12 @@ from __future__ import annotations
 
 import httpx
 
-from mantis.analysis.authorization import Identity, _assess_severity, _derive_read_path
+from mantis.analysis.authorization import (
+    Identity,
+    _assess_severity,
+    _derive_read_path,
+    _list_resource_ids,
+)
 from mantis.analysis.models import (
     Confidence,
     Evidence,
@@ -113,29 +118,6 @@ def _parent_path(path: str) -> str | None:
         return None
     parent = path.split("/{", 1)[0]
     return parent if parent else None
-
-
-def _list_resource_ids(
-    client: MantisClient, identity: Identity, parent_path: str, config: MantisConfig
-) -> list[str]:
-    url = identity.base_url.rstrip("/") + parent_path
-    try:
-        response = client.get(url, headers=identity.headers())
-    except httpx.HTTPError:
-        return []
-    if response.status_code != 200:
-        return []
-    try:
-        data = response.json()
-    except ValueError:
-        return []
-    if not isinstance(data, list):
-        return []
-    ids: list[str] = []
-    for item in data:
-        if isinstance(item, dict) and config.resource_id_field in item:
-            ids.append(str(item[config.resource_id_field]))
-    return ids
 
 
 def _reset_lab(client: MantisClient, identity: Identity, config: MantisConfig) -> bool:

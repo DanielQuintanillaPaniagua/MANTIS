@@ -287,6 +287,10 @@ def _config_from_baseline(baseline: dict, allowed_targets: tuple[str, ...] = ())
         kwargs["reset_endpoint"] = options["reset_endpoint"]
     if options.get("identity_endpoints"):
         kwargs["identity_endpoints"] = tuple(options["identity_endpoints"])
+    if options.get("ownership_fields"):
+        kwargs["ownership_fields"] = tuple(options["ownership_fields"])
+    if options.get("resource_id_field"):
+        kwargs["resource_id_field"] = options["resource_id_field"]
     return MantisConfig(**kwargs)
 
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 
@@ -28,8 +28,10 @@ from mantis.analysis.models import (
     FindingType,
     Severity,
 )
+from mantis.analysis.payloads import unwrap_list, unwrap_object
 from mantis.analysis.result import AssessmentState, ScanResult
 from mantis.core.config import MantisConfig
+from mantis.core.ownership import parse_ownership_field
 from mantis.spec.models import ApiSpec, HttpMethod, Operation
 from mantis.transport.client import MantisClient
 
@@ -105,7 +107,8 @@ def detect_bola(
 
     findings: list[Finding] = []
     seen: set[tuple[str, str, str]] = set()
-    used_fallback = False
+    unlisted: list[str] = []  # operations whose resources could not be enumerated
+    uncomparable: dict[str, str] = {}  # operation path -> why ownership was not comparable
 
     for op in spec.operations:
         if op.method is not HttpMethod.GET:
@@ -118,10 +121,11 @@ def detect_bola(
         if parent_path is None:
             continue
 
-        resource_ids = _list_resource_ids(client, lister, parent_path, config)
+        resource_ids = _list_resource_ids(client, lister, parent_path, config, path_param)
         if not resource_ids:
             resource_ids = [str(i) for i in FALLBACK_ID_RANGE]
-            used_fallback = True
+            if op.path not in unlisted:
+                unlisted.append(op.path)
 
         for resource_id in resource_ids[:MAX_LISTED_RESOURCES]:
             for identity in identities:
@@ -137,7 +141,7 @@ def detect_bola(
                     continue
                 seen.add(key)
 
-                finding = _probe_resource(
+                outcome = _probe_resource(
                     client=client,
                     operation=op,
                     path_param=path_param,
@@ -148,8 +152,10 @@ def detect_bola(
                     test_scope=scope,
                     config=config,
                 )
-                if finding is not None:
-                    findings.append(finding)
+                if outcome.finding is not None:
+                    findings.append(outcome.finding)
+                elif outcome.note is not None:
+                    uncomparable.setdefault(op.path, outcome.note)
 
     if findings:
         return ScanResult(state=AssessmentState.CONFIRMED, findings=tuple(findings))
@@ -159,11 +165,15 @@ def detect_bola(
             state=AssessmentState.INCONCLUSIVE, reason="Could not resolve scope for any identity"
         )
 
-    if used_fallback:
-        return ScanResult(
-            state=AssessmentState.INCONCLUSIVE,
-            reason="Could not enumerate resources, used fallback IDs",
+    reasons: list[str] = []
+    if unlisted:
+        reasons.append(
+            "Could not enumerate resources, used fallback IDs for: " + ", ".join(unlisted)
         )
+    for path, note in uncomparable.items():
+        reasons.append(f"{path}: {note}")
+    if reasons:
+        return ScanResult(state=AssessmentState.INCONCLUSIVE, reason="; ".join(reasons))
 
     return ScanResult(state=AssessmentState.NOT_FOUND)
 
@@ -196,7 +206,7 @@ def detect_bola_write(
         if read_path is None:
             continue
 
-        resource_ids = _list_resource_ids(client, lister, parent_path, config)
+        resource_ids = _list_resource_ids(client, lister, parent_path, config, path_param)
         if not resource_ids:
             continue
 
@@ -309,10 +319,15 @@ def _resolve_scope(
             continue
         if not isinstance(data, dict):
             continue
+        mappings = [parse_ownership_field(entry) for entry in config.ownership_fields]
+        holder = unwrap_object(data, [identity_field for _, identity_field in mappings])
+        if holder is None:
+            continue
+        # Keyed by the *resource* field, because that is what gets compared later.
         scope = {
-            field: str(data[field])
-            for field in config.ownership_fields
-            if field in data and data[field] is not None
+            resource_field: str(holder[identity_field])
+            for resource_field, identity_field in mappings
+            if identity_field in holder and holder[identity_field] is not None
         }
         if scope:
             return scope
@@ -378,7 +393,15 @@ def _list_resource_ids(
     identity: Identity,
     parent_path: str,
     config: MantisConfig,
+    path_param: str | None = None,
 ) -> list[str]:
+    """List resource ids from a collection endpoint.
+
+    The configured ``resource_id_field`` is tried first, then the name of the
+    path parameter (``/users/v1/{username}`` -> ``username``), then ``id``.
+    The first field that yields ids wins, so one global setting no longer
+    breaks collections that name their id differently.
+    """
     url = identity.base_url.rstrip("/") + parent_path
     try:
         response = client.get(url, headers=identity.headers())
@@ -390,13 +413,18 @@ def _list_resource_ids(
         data = response.json()
     except ValueError:
         return []
-    if not isinstance(data, list):
+    items = unwrap_list(data)
+    if items is None:
         return []
-    ids: list[str] = []
-    for item in data:
-        if isinstance(item, dict) and config.resource_id_field in item:
-            ids.append(str(item[config.resource_id_field]))
-    return ids
+    candidates = [config.resource_id_field]
+    for extra in (path_param, "id"):
+        if extra and extra not in candidates:
+            candidates.append(extra)
+    for field in candidates:
+        ids = [str(item[field]) for item in items if isinstance(item, dict) and field in item]
+        if ids:
+            return ids
+    return []
 
 
 def _reset_lab(client: MantisClient, identity: Identity, config: MantisConfig) -> bool:
@@ -410,6 +438,14 @@ def _reset_lab(client: MantisClient, identity: Identity, config: MantisConfig) -
     return response.status_code in (200, 204)
 
 
+class _ProbeOutcome(NamedTuple):
+    """Result of one cross-identity read: a finding, a note on why it could not
+    be judged, or neither (compared, same owner or access denied)."""
+
+    finding: Finding | None = None
+    note: str | None = None
+
+
 def _probe_resource(
     *,
     client: MantisClient,
@@ -421,40 +457,55 @@ def _probe_resource(
     test_identity: Identity,
     test_scope: dict[str, str],
     config: MantisConfig,
-) -> Finding | None:
+) -> _ProbeOutcome:
     url_lister = _build_url(identity.base_url, operation.path, path_param, resource_id)
     url_test = _build_url(test_identity.base_url, operation.path, path_param, resource_id)
 
     try:
         response_lister = client.get(url_lister, headers=identity.headers())
     except httpx.HTTPError:
-        return None
+        return _ProbeOutcome()
     if response_lister.status_code != 200:
-        return None
+        return _ProbeOutcome()
 
     try:
         response_test = client.get(url_test, headers=test_identity.headers())
     except httpx.HTTPError:
-        return None
+        return _ProbeOutcome()
     if response_test.status_code != 200:
-        return None
+        return _ProbeOutcome()
 
     try:
-        body_test = response_test.json()
+        raw_body = response_test.json()
     except ValueError:
-        return None
-    if not isinstance(body_test, dict):
-        return None
+        return _ProbeOutcome()
+    body_test = unwrap_object(raw_body, test_scope.keys())
+    if body_test is None:
+        return _ProbeOutcome()
 
     mismatches = []
+    compared = 0
     for field, scope_value in test_scope.items():
         if field in body_test and body_test[field] is not None:
+            compared += 1
             resource_value = str(body_test[field])
             if resource_value != scope_value:
                 mismatches.append((field, scope_value, resource_value))
 
+    if compared == 0:
+        # Both identities read the resource, but nothing in the body says who
+        # owns it. Saying "no finding" here would be a false negative.
+        seen = ", ".join(sorted(str(k) for k in body_test)[:8]) or "none"
+        wanted = ", ".join(sorted(test_scope))
+        return _ProbeOutcome(
+            note=(
+                f"response has none of the ownership fields ({wanted}); fields seen: {seen}. "
+                "Use --ownership-field RESOURCE_FIELD=IDENTITY_FIELD"
+            )
+        )
+
     if not mismatches:
-        return None
+        return _ProbeOutcome()
 
     evidence = (
         Evidence(
@@ -475,7 +526,7 @@ def _probe_resource(
 
     mismatch_desc = ", ".join(f"{f}: {i} vs {r}" for f, i, r in mismatches)
 
-    return Finding(
+    finding = Finding(
         id=f"BOLA-{operation.path.replace('/', '_')}-{resource_id}-{test_identity.name}",
         type=FindingType.BOLA,
         severity=_assess_severity(operation.method, body_test),
@@ -496,6 +547,7 @@ def _probe_resource(
             f"3. Expected 403, got {response_test.status_code}",
         ),
     )
+    return _ProbeOutcome(finding=finding)
 
 
 def _build_url(base_url: str, path: str, param: str, value: str) -> str:

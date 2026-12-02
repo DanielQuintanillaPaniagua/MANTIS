@@ -89,7 +89,7 @@ tests what the spec describes, while Autorize tests what you actually click.
 
 ## Honest limits of MANTIS
 
-- Only validated against its own lab. Not yet run against VAmPI or OWASP crAPI.
+- Validated against its own lab and, partially, against VAmPI (BOLA read only). Not yet run against OWASP crAPI.
 - Targets other than the local lab need `--allow-host` and `--i-am-authorized`. Authentication is a static API-key header or Bearer token.
 - Detection relies on the API exposing who the caller is (`/me`) and on a reset endpoint.
 - Heuristics can flag legitimate broad access. Review every finding.

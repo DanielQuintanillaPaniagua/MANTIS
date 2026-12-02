@@ -202,6 +202,8 @@ mantis scan openapi.json \
 | `--i-am-authorized` | Required with `--allow-host`. It confirms you own the target or have explicit written permission. Without it nothing is sent. |
 | `--auth-type bearer` | Sends `Authorization: Bearer <token>`. The default `api-key` sends the key in `X-API-Key`. |
 | `--api-key-header NAME` | Header name for `--auth-type api-key` when the API does not use `X-API-Key`. |
+| `--ownership-field RESOURCE_FIELD=IDENTITY_FIELD` | Which field names the owner of a resource. Use `owner=username` when resources carry `owner` but `/me` returns `username`. Repeatable. Replaces the built-in list (`branch_id`, `tenant_id`, `organization_id`, `owner_id`, `user_id`). |
+| `--resource-id-field NAME` | Field that holds each item's id in list responses (default `id`). If missing, the name of the path parameter is tried next (`/books/{book_title}` -> `book_title`). |
 
 What MANTIS refuses on purpose:
 - Wildcards (`*.example.com`), CIDR ranges, URLs and paths: only exact `HOST:PORT`.
@@ -210,6 +212,17 @@ What MANTIS refuses on purpose:
 - Following redirects, so a server cannot send MANTIS to another destination.
 
 MANTIS warns you on stderr when the target uses plain `http` outside your own machine, because credentials would travel unencrypted.
+
+If your API wraps its answers (`{"data": {...}}` for `/me`, `{"Books": [...]}` for a list), MANTIS looks one level inside the wrapper. If the owner field has a different name on resources and on `/me`, say so with `--ownership-field` (this is the command that finds the known BOLA in VAmPI; the reason printed under an `INCONCLUSIVE` result lists the field names MANTIS saw):
+
+```bash
+mantis scan openapi.json --identity alice --identity bob \
+  --base-url http://127.0.0.1:5000 --auth-type bearer \
+  --allow-host 127.0.0.1:5000 --i-am-authorized \
+  --ownership-field owner=username
+```
+
+When a check ends as `INCONCLUSIVE` or `OMITTED`, the scan prints the reason under it, so you can see what to adjust. An `INCONCLUSIVE` result is **not** "no vulnerabilities": it means MANTIS could not verify.
 
 Tokens must already exist: MANTIS does not log in for you yet. Get one token per identity (for example by calling the API's login endpoint yourself) and pass them as shown above.
 
@@ -246,7 +259,7 @@ Please read these before relying on MANTIS:
 - **Other hosts need explicit authorization.** Use `--allow-host HOST:PORT` with `--i-am-authorized`. The dashboard stays local-only on purpose and cannot scan other hosts.
 - **Static credentials only.** Identities authenticate with an API-key header or a Bearer token that you provide. MANTIS does not log in, refresh tokens, or handle cookies or OAuth flows yet.
 - **It needs some cooperation from the API.** Scope detection calls an identity endpoint (`/me`, `/users/me` or `/profile`) that exposes an ownership field such as `branch_id`. Write, BFLA and state-skip tests need a reset endpoint.
-- **Not validated against third-party targets yet.** The plan to test against [VAmPI](https://github.com/erev0s/VAmPI) and [OWASP crAPI](https://github.com/OWASP/crAPI) is documented in [`docs/validation/MK-009-results.md`](docs/validation/MK-009-results.md), but those runs have not been done. Treat detection quality outside the lab as unproven.
+- **Little third-party validation.** MANTIS found the known BOLA in [VAmPI](https://github.com/erev0s/VAmPI) (3 books readable by another user), but only the read check was run, only against that one API, and it needed `--ownership-field owner=username` to work. [OWASP crAPI](https://github.com/OWASP/crAPI), BFLA and state skip outside the lab, and false positives on a fixed API are still untested. Details in [`docs/validation/MK-009-results.md`](docs/validation/MK-009-results.md). Treat detection quality outside the lab as largely unproven.
 - **Heuristics, not proof.** An identity with legitimately broad access (for example a manager of several branches) can look like a BOLA finding. Review every finding.
 - **It complements other tools.** See [`docs/COMPARISON.md`](docs/COMPARISON.md) for an honest comparison with Schemathesis, RESTler and Autorize.
 

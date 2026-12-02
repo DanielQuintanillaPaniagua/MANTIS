@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from mantis.core.ownership import parse_ownership_field
 from mantis.core.targets import parse_target
 
 
@@ -36,6 +37,7 @@ class MantisConfig:
     allowed_targets: tuple[str, ...] = ()
     max_spec_size_bytes: int = 10_000_000
 
+    # Each entry is "FIELD" or "RESOURCE_FIELD=IDENTITY_FIELD" (see core/ownership.py).
     ownership_fields: tuple[str, ...] = (
         "branch_id",
         "tenant_id",
@@ -75,6 +77,8 @@ class MantisConfig:
             raise ValueError("max_spec_size_bytes must be at least 1")
         if not self.ownership_fields:
             raise ValueError("ownership_fields must not be empty")
+        for entry in self.ownership_fields:
+            parse_ownership_field(entry)  # raises ValueError for malformed entries
         if not self.state_fields:
             raise ValueError("state_fields must not be empty")
         if not self.resource_id_field:
