@@ -18,7 +18,7 @@ the text says so.
 | Several identities | Core design | Not described in the docs I read (see below) | Optional checker uses an "attacker" user | Yes, several low-privilege users |
 | Needs a human driving the app | No | No | No | Yes (you browse) |
 | License | GPL-3.0-or-later | MIT | MIT | Not confirmed (check the repository) |
-| Maturity | Alpha, 0.2.0, validated only on its own lab and a local fake API | Widely used, actively released | Research origin at Microsoft, still under development | Widely used in manual pentests |
+| Maturity | Alpha, 0.2.1, validated on its own lab, a local fake API and (BOLA read only) VAmPI | Widely used, actively released | Research origin at Microsoft, still under development | Widely used in manual pentests |
 
 ## Schemathesis
 

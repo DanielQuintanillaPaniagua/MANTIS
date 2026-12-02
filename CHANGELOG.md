@@ -7,6 +7,39 @@ All notable changes to MANTIS are documented here. The format is based on
 Each project milestone is named `MK-NNN`. Dates are shown where they were recorded in the
 milestone documents under `docs/mk-series/`.
 
+## [0.2.1] - APIs with wrapped responses, first VAmPI validation
+
+### Added
+- `--ownership-field RESOURCE_FIELD=IDENTITY_FIELD` and `--resource-id-field NAME`, for APIs
+  where the owner field has a different name on resources and on `/me`, or where list items
+  use another id field. Both are saved in baselines (not secret).
+- Responses wrapped in an envelope are read one level deep: `{"data": {...}}`, and lists such as
+  `{"Books": [...]}`, `data`, `items`, `results`, `records`. Ambiguous wrappers are not guessed.
+- The scan output shows the reason under any check that ends `INCONCLUSIVE` or `OMITTED`.
+- List ids are read from `--resource-id-field`, then from the path parameter name, then `id`,
+  so one setting no longer breaks collections that name their id differently.
+- Tests: wrapped payloads, ownership mapping, and end-to-end scans against a fake API shaped
+  like VAmPI.
+
+### Fixed
+- When both identities could read a resource but its body had no ownership field, the BOLA check
+  could end as "no findings". It now ends `INCONCLUSIVE` and the reason lists the fields seen.
+- The reason for an `INCONCLUSIVE` BOLA check names the operations that could not be
+  enumerated, and one operation failing no longer hides the rest.
+- `detect_state_skip` and the BOLA detectors had two copies of the list-reading code; there is
+  now one.
+
+### Validation
+- Against a local VAmPI (`vulnerable=1`), MANTIS found its known BOLA on books: 3 findings, with
+  `--ownership-field owner=username`. Only the read check was run. Details and limits in
+  `docs/validation/MK-009-results.md`.
+
+### Known issues
+- Not yet validated against OWASP crAPI, BFLA or state skip outside the lab, nor for false
+  positives on a fixed API (`vulnerable=0`).
+- MANTIS does not log in or refresh tokens: provide one static credential per identity.
+- `mantis scan` returns exit code `1` both for findings and for a network error.
+
 ## [0.2.0] - External targets and Bearer authentication
 
 ### Added
@@ -17,16 +50,6 @@ milestone documents under `docs/mk-series/`.
   header for the default `api-key` type.
 - Warnings on stderr for plain `http` outside the local machine, and a notice listing the
   authorized targets.
-- `--ownership-field RESOURCE_FIELD=IDENTITY_FIELD` and `--resource-id-field NAME`, for APIs
-  where the owner field has a different name on resources and on `/me`, or where list items
-  use another id field. Both are saved in baselines (not secret).
-- Responses wrapped in an envelope are read one level deep: `{"data": {...}}`, and lists such as
-  `{"Books": [...]}`, `data`, `items`, `results`, `records`. Ambiguous wrappers are not guessed.
-- The scan output shows the reason under any check that ends `INCONCLUSIVE` or `OMITTED`.
-- When both identities can read a resource but its body has no ownership field, the check ends
-  `INCONCLUSIVE` and the reason lists the fields seen, instead of a misleading "no findings".
-- List ids are read from `--resource-id-field`, then from the path parameter name, then `id`,
-  so one setting no longer breaks collections that name their id differently.
 - `mantis.core.targets`: strict `HOST:PORT` parsing shared by the config and the CLI.
 - Tests: target parsing, policy, identity authentication, and end-to-end scans against a
   fake API on a random local port (blocked by default, Bearer header sent, tokens redacted
@@ -48,16 +71,9 @@ milestone documents under `docs/mk-series/`.
 - The dashboard is unchanged: it stays local-only and cannot scan other hosts.
 - The policy compares host names and does not resolve DNS.
 
-### Fixed
-- The reason for an `INCONCLUSIVE` BOLA check now names the operations that could not be
-  enumerated, and one operation failing no longer hides the rest.
-- `detect_state_skip` and the BOLA detectors had two copies of the list-reading code; there is
-  now one.
-
 ### Known issues
 - MANTIS does not log in or refresh tokens: provide one static credential per identity.
-- Validated against VAmPI for BOLA read only (3 findings, see `docs/validation/MK-009-results.md`);
-  not yet against OWASP crAPI.
+- Still not validated against VAmPI and OWASP crAPI.
 - `mantis scan` returns exit code `1` both for findings and for a network error.
 
 ## [0.1.0] - First public release (MK-010)

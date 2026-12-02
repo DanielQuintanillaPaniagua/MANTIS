@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Spec-OpenAPI%203.0%20%7C%203.1-6BA539?style=for-the-badge&logo=openapiinitiative&logoColor=white"/>
   <img src="https://img.shields.io/badge/Type-API%20Security-2f6b1f?style=for-the-badge"/>
   <img src="https://img.shields.io/badge/License-GPL--v3-blue?style=for-the-badge"/>
-  <img src="https://img.shields.io/badge/Version-v0.2.0%20alpha-9be564?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/Version-v0.2.1%20alpha-9be564?style=for-the-badge"/>
 </p>
 
 <p align="center">
@@ -339,6 +339,12 @@ The author is NOT responsible for any misuse of this software.
 ---
 
 ## 📅 Changelog
+
+### v0.2.1 — APIs with wrapped responses, first VAmPI validation (alpha)
+- `--ownership-field` and `--resource-id-field` for APIs that name owner or id fields differently
+- Wrapped responses (`{"data": ...}`, `{"Books": [...]}`) are read
+- Every `INCONCLUSIVE` or `OMITTED` check now prints its reason
+- Found the known BOLA in VAmPI (read check only)
 
 ### v0.2.0 — External targets and Bearer authentication (alpha)
 - `--allow-host HOST:PORT` with `--i-am-authorized` to scan your own staging API
